@@ -20,13 +20,15 @@
 - [x] Download the built x64 Windows VST3 bundle to `E:\BASS_RAIDER\build\github-artifact-47933775797\`.
 - [x] Run pluginval 1.0.4 at strictness 5 on Windows 2022 (run 2). Loading, audio processing at 44.1/48/96 kHz and block sizes 64–1024, state, automation, and bus tests passed.
 - [x] Download the pluginval log to `E:\BASS_RAIDER\build\pluginval-logs-47935572198\`.
+- [x] Add poly/mono/legato/unison-mono voice modes, configurable poly voice limit, and portamento glide; the corrected implementation compiled and passed pluginval on run 4.
+- [x] Download the Stage 2 Windows VST3 to `E:\BASS_RAIDER\build\github-artifact-47938460418\` and its pluginval log to `E:\BASS_RAIDER\build\pluginval-logs-47938460418\`.
 
 ## Not implemented yet
 
 - [x] Stage 1: compile and validate the initial plugin with pluginval strictness 5 (GUI tests skipped on the headless CI runner).
 - [x] Stage 2 foundation: polyphonic voice pool, four oscillators, basic filter, amp ADSR, and MIDI note/controller handling; build and pluginval passed.
-- [x] Stage 2 extended voice management: poly/mono/legato/unison-mono modes, configurable poly voice limit, and portamento glide implementation (awaiting CI compile).
-- [ ] Stage 2 remaining: filter envelope, filter 2 and routing, plus audible mod-wheel/aftertouch routing.
+- [x] Stage 2 extended voice management: poly/mono/legato/unison-mono modes, configurable poly voice limit, and portamento glide; compiled and pluginval passed.
+- [ ] Stage 2 remaining: compile/pluginval verify the new second filter, smoothed serial/parallel routing, filter ADSR, mod-wheel vibrato, and aftertouch-to-cutoff routing.
 - [ ] Stage 3: four LFOs, working modulation matrix, wavetable import/playback, and filter routing.
 - [ ] Stage 4: effects rack and processing checks.
 - [ ] Stage 5: 100 designed factory presets plus user preset management.
@@ -43,4 +45,4 @@
 - No Windows SDK, MSVC compiler, or WSL Linux distribution is currently detected. JUCE 9 does not support MinGW, so a Windows VST3 still requires an MSVC-compatible Windows toolchain.
 - The GitHub Actions workflow configures with Visual Studio 2022, builds the VST3, validates it with pluginval at strictness level 5, and uploads the binary and test logs. Run 1 built successfully; run 2 built and passed pluginval.
 - CMake 4.4.5 and Git 2.56.1 are installed under `E:\DevTools`.
-- Stage 1 compiles successfully in Release on Windows 2022 and passes pluginval strictness 5. GUI tests were skipped by pluginval on the headless runner; FL Studio integration remains pending.
+- Stage 1 and the current Stage 2 voice-management changes compile successfully in Release on Windows 2022 and pass pluginval strictness 5. GUI tests were skipped by pluginval on the headless runner; FL Studio integration remains pending.

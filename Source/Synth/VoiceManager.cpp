@@ -46,7 +46,13 @@ void VoiceManager::syncMode()
 
     juce::Synthesiser::allNotesOff (0, false);
     heldNotes.fill ({});
+    monoSustainPedals.fill (false);
     lastMode = mode;
+}
+
+bool VoiceManager::anyMonoSustainPedalDown() const noexcept
+{
+    return std::any_of (monoSustainPedals.begin(), monoSustainPedals.end(), [] (bool isDown) { return isDown; });
 }
 
 int VoiceManager::findTopHeldNote() const noexcept
@@ -125,12 +131,14 @@ void VoiceManager::noteOn (int midiChannel, int midiNoteNumber, float velocity)
     if (! voiceWasActive)
     {
         juce::Synthesiser::noteOn (midiChannel, midiNoteNumber, velocity);
+        voice->setSustainPedalDown (anyMonoSustainPedalDown());
         return;
     }
 
     if (! hadHeldNotes)
     {
         startVoice (voice, sounds.getUnchecked (0), midiChannel, midiNoteNumber, velocity);
+        voice->setSustainPedalDown (anyMonoSustainPedalDown());
         return;
     }
 
@@ -171,15 +179,43 @@ void VoiceManager::noteOff (int midiChannel, int midiNoteNumber, float velocity,
         return;
     }
 
-    if (! voice->isSustainPedalDown())
+    const auto sustainDown = anyMonoSustainPedalDown();
+    voice->setSustainPedalDown (sustainDown);
+    if (! sustainDown)
         stopVoice (voice, velocity, allowTailOff);
 }
 
 void VoiceManager::allNotesOff (int midiChannel, bool allowTailOff)
 {
     const juce::ScopedLock scopedLock (lock);
-    heldNotes.fill ({});
+    for (auto& held : heldNotes)
+        if (midiChannel <= 0 || held.channel == midiChannel)
+            held = {};
+
+    if (midiChannel <= 0)
+        monoSustainPedals.fill (false);
+    else if (midiChannel <= 16)
+        monoSustainPedals[static_cast<size_t> (midiChannel - 1)] = false;
+
     juce::Synthesiser::allNotesOff (midiChannel, allowTailOff);
+
+    if (usesMonoVoice())
+        if (auto* voice = getMonoVoice(); voice != nullptr && voice->isVoiceActive())
+        {
+            const auto top = findTopHeldNote();
+            const auto sustainDown = anyMonoSustainPedalDown();
+            voice->setKeyDown (top >= 0);
+            voice->setSustainPedalDown (sustainDown);
+            if (top >= 0)
+            {
+                const auto& note = heldNotes[static_cast<size_t> (top)];
+                voice->continueNote (note.note, note.velocity, retriggersOnLegato());
+            }
+            else if (! sustainDown)
+            {
+                stopVoice (voice, 1.0f, true);
+            }
+        }
 }
 
 void VoiceManager::handlePitchWheel (int midiChannel, int wheelValue)
@@ -204,18 +240,29 @@ void VoiceManager::handleController (int midiChannel, int controllerNumber, int 
         return;
     }
 
-    if (auto* voice = getMonoVoice(); voice != nullptr && voice->isVoiceActive())
-        voice->controllerMoved (controllerNumber, controllerValue);
-
     if (controllerNumber == 64)
     {
-        juce::Synthesiser::handleSustainPedal (midiChannel, controllerValue >= 64);
+        if (midiChannel >= 1 && midiChannel <= 16)
+            monoSustainPedals[static_cast<size_t> (midiChannel - 1)] = controllerValue >= 64;
+
         if (auto* voice = getMonoVoice(); voice != nullptr && voice->isVoiceActive())
-            voice->setSustainPedalDown (controllerValue >= 64);
+        {
+            const auto sustainDown = anyMonoSustainPedalDown();
+            voice->setSustainPedalDown (sustainDown);
+            if (! sustainDown && ! voice->isKeyDown())
+                stopVoice (voice, 1.0f, true);
+        }
         return;
     }
 
-    juce::Synthesiser::handleController (midiChannel, controllerNumber, controllerValue);
+    if (! usesMonoVoice())
+    {
+        juce::Synthesiser::handleController (midiChannel, controllerNumber, controllerValue);
+        return;
+    }
+
+    if (auto* voice = getMonoVoice(); voice != nullptr && voice->isVoiceActive())
+        voice->controllerMoved (controllerNumber, controllerValue);
 }
 
 void VoiceManager::handleAftertouch (int midiChannel, int midiNoteNumber, int aftertouchValue)

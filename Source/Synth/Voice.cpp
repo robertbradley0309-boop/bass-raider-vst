@@ -45,6 +45,7 @@ SynthVoice::SynthVoice (juce::AudioProcessorValueTreeState& state)
     }
 
     masterTune = state.getRawParameterValue (ParameterIDs::masterTune);
+    voiceMode = state.getRawParameterValue (ParameterIDs::voiceMode);
     portamento = state.getRawParameterValue (ParameterIDs::portamento);
     glideTime = state.getRawParameterValue (ParameterIDs::glideTime);
     velocitySensitivity = state.getRawParameterValue (ParameterIDs::velocitySensitivity);
@@ -52,6 +53,16 @@ SynthVoice::SynthVoice (juce::AudioProcessorValueTreeState& state)
     filterType = state.getRawParameterValue (ParameterIDs::filterType);
     filterCutoff = state.getRawParameterValue (ParameterIDs::filterCutoff);
     filterResonance = state.getRawParameterValue (ParameterIDs::filterResonance);
+    filter2Enabled = state.getRawParameterValue (ParameterIDs::filter2Enabled);
+    filter2Type = state.getRawParameterValue (ParameterIDs::filter2Type);
+    filter2Cutoff = state.getRawParameterValue (ParameterIDs::filter2Cutoff);
+    filter2Resonance = state.getRawParameterValue (ParameterIDs::filter2Resonance);
+    filterRouting = state.getRawParameterValue (ParameterIDs::filterRouting);
+    filterEnvelopeAttack = state.getRawParameterValue (ParameterIDs::filterEnvelopeAttack);
+    filterEnvelopeDecay = state.getRawParameterValue (ParameterIDs::filterEnvelopeDecay);
+    filterEnvelopeSustain = state.getRawParameterValue (ParameterIDs::filterEnvelopeSustain);
+    filterEnvelopeRelease = state.getRawParameterValue (ParameterIDs::filterEnvelopeRelease);
+    filterEnvelopeAmount = state.getRawParameterValue (ParameterIDs::filterEnvelopeAmount);
     attack = state.getRawParameterValue (ParameterIDs::ampAttack);
     decay = state.getRawParameterValue (ParameterIDs::ampDecay);
     sustain = state.getRawParameterValue (ParameterIDs::ampSustain);
@@ -73,18 +84,33 @@ void SynthVoice::setCurrentPlaybackSampleRate (double newRate)
     juce::SynthesiserVoice::setCurrentPlaybackSampleRate (newRate);
     sampleRate = juce::jmax (1.0, newRate);
     ampEnvelope.setSampleRate (sampleRate);
+    filterEnvelope.setSampleRate (sampleRate);
 
     juce::dsp::ProcessSpec spec;
     spec.sampleRate = sampleRate;
     spec.maximumBlockSize = 2048;
     spec.numChannels = 2;
     filter.prepare (spec);
+    filter2.prepare (spec);
+    filter2Serial.prepare (spec);
     filterMix.reset (sampleRate, 0.01);
+    filter2Mix.reset (sampleRate, 0.01);
     filterMix.setCurrentAndTargetValue (read (filterEnabled, 1.0f) >= 0.5f ? 1.0f : 0.0f);
+    filter2Mix.setCurrentAndTargetValue (read (filter2Enabled, 0.0f) >= 0.5f ? 1.0f : 0.0f);
+    const auto initialRouting = juce::jlimit (0, 3, juce::roundToInt (read (filterRouting, 0.0f)));
+    for (int route = 0; route < static_cast<int> (filterRouteGains.size()); ++route)
+    {
+        filterRouteGains[static_cast<size_t> (route)].reset (sampleRate, 0.01);
+        filterRouteGains[static_cast<size_t> (route)].setCurrentAndTargetValue (route == initialRouting ? 1.0f : 0.0f);
+    }
     smoothedCutoff.reset (sampleRate, 0.02);
     smoothedResonance.reset (sampleRate, 0.02);
     smoothedCutoff.setCurrentAndTargetValue (read (filterCutoff, 12000.0f));
     smoothedResonance.setCurrentAndTargetValue (read (filterResonance, 0.707f));
+    smoothedCutoff2.reset (sampleRate, 0.02);
+    smoothedResonance2.reset (sampleRate, 0.02);
+    smoothedCutoff2.setCurrentAndTargetValue (read (filter2Cutoff, 12000.0f));
+    smoothedResonance2.setCurrentAndTargetValue (read (filter2Resonance, 0.707f));
 }
 
 void SynthVoice::startNote (int midiNoteNumber, float velocity, juce::SynthesiserSound*, int pitchWheelPosition)
@@ -117,7 +143,19 @@ void SynthVoice::startNote (int midiNoteNumber, float velocity, juce::Synthesise
     ampEnvelope.setParameters (envelope);
     ampEnvelope.reset();
     ampEnvelope.noteOn();
+
+    juce::ADSR::Parameters filterEnv;
+    filterEnv.attack = juce::jlimit (0.001f, 10.0f, read (filterEnvelopeAttack, 0.01f));
+    filterEnv.decay = juce::jlimit (0.001f, 10.0f, read (filterEnvelopeDecay, 0.2f));
+    filterEnv.sustain = juce::jlimit (0.0f, 1.0f, read (filterEnvelopeSustain, 0.0f));
+    filterEnv.release = juce::jlimit (0.005f, 15.0f, read (filterEnvelopeRelease, 0.3f));
+    filterEnvelope.setParameters (filterEnv);
+    filterEnvelope.reset();
+    filterEnvelope.noteOn();
     filter.reset();
+    filter2.reset();
+    filter2Serial.reset();
+    vibratoPhase = 0.0;
 }
 
 void SynthVoice::continueNote (int midiNoteNumber, float velocity, bool retriggerEnvelope) noexcept
@@ -138,6 +176,8 @@ void SynthVoice::continueNote (int midiNoteNumber, float velocity, bool retrigge
     {
         ampEnvelope.reset();
         ampEnvelope.noteOn();
+        filterEnvelope.reset();
+        filterEnvelope.noteOn();
     }
 }
 
@@ -146,11 +186,15 @@ void SynthVoice::stopNote (float, bool allowTailOff)
     if (allowTailOff)
     {
         ampEnvelope.noteOff();
+        filterEnvelope.noteOff();
         return;
     }
 
     ampEnvelope.reset();
+    filterEnvelope.reset();
     filter.reset();
+    filter2.reset();
+    filter2Serial.reset();
     clearCurrentNote();
 }
 
@@ -172,6 +216,11 @@ void SynthVoice::controllerMoved (int controllerNumber, int newControllerValue)
 void SynthVoice::aftertouchChanged (int newAftertouchValue)
 {
     aftertouch = juce::jlimit (0.0f, 1.0f, static_cast<float> (newAftertouchValue) / 127.0f);
+}
+
+void SynthVoice::channelPressureChanged (int newChannelPressureValue)
+{
+    aftertouchChanged (newChannelPressureValue);
 }
 
 double SynthVoice::polyBlep (double phase, double increment) noexcept
@@ -264,6 +313,11 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
             currentMidiNote = targetMidiNote;
         }
 
+        const auto vibrato = std::sin (vibratoPhase * twoPi) * static_cast<double> (modWheel * 2.0f);
+        vibratoPhase += 5.2 / sampleRate;
+        if (vibratoPhase >= 1.0)
+            vibratoPhase -= 1.0;
+
         float leftSum = 0.0f;
         float rightSum = 0.0f;
         float totalLevel = 0.0f;
@@ -284,8 +338,9 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
             const auto fine = read (osc.fine, 0.0f);
             const auto detune = juce::jlimit (0.0f, 100.0f, read (osc.detune, 12.0f));
             const auto requestedUnison = juce::jlimit (1, maxUnisonVoices, juce::roundToInt (read (osc.unison, 1.0f)));
-            const auto unisonCount = waveform == 6 ? juce::jmax (5, requestedUnison) : requestedUnison;
-            const auto baseNote = currentMidiNote + static_cast<double> (octave * 12.0f + semitone + pitchBendSemitones);
+            const auto globalUnison = juce::roundToInt (read (voiceMode, 0.0f)) == 3;
+            const auto unisonCount = globalUnison || waveform == 6 ? juce::jmax (5, requestedUnison) : requestedUnison;
+            const auto baseNote = currentMidiNote + static_cast<double> (octave * 12.0f + semitone + pitchBendSemitones) + vibrato;
             const auto baseFrequency = midiA4 * std::pow (2.0, (baseNote - 69.0 + (static_cast<double> (fine + masterCents) / 100.0)) / 12.0);
             const auto basePan = juce::jlimit (-1.0f, 1.0f, read (osc.pan, 0.0f));
             const auto spread = juce::jlimit (0.0f, 1.0f, read (osc.spread, 0.5f));
@@ -321,14 +376,34 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
             rightSum /= totalLevel;
         }
 
+        const auto filterEnvelopeLevel = filterEnvelope.getNextSample();
         const auto filterTarget = read (filterEnabled, 1.0f) >= 0.5f ? 1.0f : 0.0f;
         if (filterMix.getTargetValue() != filterTarget)
             filterMix.setTargetValue (filterTarget);
+        const auto filter2Target = read (filter2Enabled, 0.0f) >= 0.5f ? 1.0f : 0.0f;
+        if (filter2Mix.getTargetValue() != filter2Target)
+            filter2Mix.setTargetValue (filter2Target);
+
+        const auto routingTarget = juce::jlimit (0, 3, juce::roundToInt (read (filterRouting, 0.0f)));
+        if (routingTarget != lastFilterRouting)
+        {
+            for (int route = 0; route < static_cast<int> (filterRouteGains.size()); ++route)
+                filterRouteGains[static_cast<size_t> (route)].setTargetValue (route == routingTarget ? 1.0f : 0.0f);
+            lastFilterRouting = routingTarget;
+        }
+
         auto typeChoice = juce::roundToInt (read (filterType, 0.0f));
         if (typeChoice != lastFilterType)
         {
             filter.setType (getFilterType (typeChoice));
             lastFilterType = typeChoice;
+        }
+        auto typeChoice2 = juce::roundToInt (read (filter2Type, 0.0f));
+        if (typeChoice2 != lastFilterType2)
+        {
+            filter2.setType (getFilterType (typeChoice2));
+            filter2Serial.setType (getFilterType (typeChoice2));
+            lastFilterType2 = typeChoice2;
         }
 
         const auto cutoffTarget = juce::jlimit (20.0f, 20000.0f, read (filterCutoff, 12000.0f));
@@ -344,13 +419,62 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
             lastResonanceTarget = resonanceTarget;
         }
 
-        filter.setCutoffFrequency (smoothedCutoff.getNextValue());
+        const auto cutoffTarget2 = juce::jlimit (20.0f, 20000.0f, read (filter2Cutoff, 12000.0f));
+        if (std::abs (cutoffTarget2 - lastCutoff2Target) > 0.1f)
+        {
+            smoothedCutoff2.setTargetValue (cutoffTarget2);
+            lastCutoff2Target = cutoffTarget2;
+        }
+        const auto resonanceTarget2 = juce::jlimit (0.1f, 1.4f, read (filter2Resonance, 0.707f));
+        if (std::abs (resonanceTarget2 - lastResonance2Target) > 0.001f)
+        {
+            smoothedResonance2.setTargetValue (resonanceTarget2);
+            lastResonance2Target = resonanceTarget2;
+        }
+
+        const auto envelopeOctaves = filterEnvelopeLevel * read (filterEnvelopeAmount, 0.0f);
+        const auto pressureOctaves = aftertouch * 2.0f;
+        const auto nyquistSafeCutoff = static_cast<float> (sampleRate * 0.49);
+        const auto cutoff1 = juce::jlimit (20.0f, nyquistSafeCutoff,
+                                           smoothedCutoff.getNextValue() * std::exp2 (envelopeOctaves + pressureOctaves));
+        const auto cutoff2 = juce::jlimit (20.0f, nyquistSafeCutoff,
+                                           smoothedCutoff2.getNextValue() * std::exp2 (envelopeOctaves + pressureOctaves));
+        filter.setCutoffFrequency (cutoff1);
         filter.setResonance (smoothedResonance.getNextValue());
-        const auto wetLeft = filter.processSample (0, leftSum);
-        const auto wetRight = filter.processSample (1, rightSum);
-        const auto filterAmount = filterMix.getNextValue();
-        const auto filteredLeft = leftSum + (wetLeft - leftSum) * filterAmount;
-        const auto filteredRight = rightSum + (wetRight - rightSum) * filterAmount;
+        filter2.setCutoffFrequency (cutoff2);
+        filter2Serial.setCutoffFrequency (cutoff2);
+        const auto resonance2 = smoothedResonance2.getNextValue();
+        filter2.setResonance (resonance2);
+        filter2Serial.setResonance (resonance2);
+
+        const auto wet1Left = filter.processSample (0, leftSum);
+        const auto wet1Right = filter.processSample (1, rightSum);
+        const auto amount1 = filterMix.getNextValue();
+        const auto stage1Left = leftSum + (wet1Left - leftSum) * amount1;
+        const auto stage1Right = rightSum + (wet1Right - rightSum) * amount1;
+
+        const auto wet2ParallelLeft = filter2.processSample (0, leftSum);
+        const auto wet2ParallelRight = filter2.processSample (1, rightSum);
+        const auto wet2SerialLeft = filter2Serial.processSample (0, stage1Left);
+        const auto wet2SerialRight = filter2Serial.processSample (1, stage1Right);
+        const auto amount2 = filter2Mix.getNextValue();
+        const auto stage2ParallelLeft = leftSum + (wet2ParallelLeft - leftSum) * amount2;
+        const auto stage2ParallelRight = rightSum + (wet2ParallelRight - rightSum) * amount2;
+        const auto stage2SerialLeft = stage1Left + (wet2SerialLeft - stage1Left) * amount2;
+        const auto stage2SerialRight = stage1Right + (wet2SerialRight - stage1Right) * amount2;
+
+        const std::array<float, 4> routeLeft { stage1Left, stage2ParallelLeft, stage2SerialLeft,
+                                               0.5f * (stage1Left + stage2ParallelLeft) };
+        const std::array<float, 4> routeRight { stage1Right, stage2ParallelRight, stage2SerialRight,
+                                                0.5f * (stage1Right + stage2ParallelRight) };
+        float filteredLeft = 0.0f;
+        float filteredRight = 0.0f;
+        for (size_t route = 0; route < filterRouteGains.size(); ++route)
+        {
+            const auto gain = filterRouteGains[route].getNextValue();
+            filteredLeft += routeLeft[route] * gain;
+            filteredRight += routeRight[route] * gain;
+        }
 
         const auto envelope = ampEnvelope.getNextSample();
         left[sampleIndex] += filteredLeft * envelope * velocityLevel;

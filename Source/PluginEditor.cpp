@@ -150,10 +150,20 @@ PluginEditor::PluginEditor (AudioProcessor& processor)
       filterType (processor.parameters, ParameterIDs::filterType, "TYPE"),
       filterCutoff (processor.parameters, ParameterIDs::filterCutoff, "CUTOFF"),
       filterResonance (processor.parameters, ParameterIDs::filterResonance, "RESONANCE"),
+      filter2Enabled (processor.parameters, ParameterIDs::filter2Enabled, "FILTER 2"),
+      filter2Type (processor.parameters, ParameterIDs::filter2Type, "TYPE"),
+      filter2Cutoff (processor.parameters, ParameterIDs::filter2Cutoff, "CUTOFF"),
+      filter2Resonance (processor.parameters, ParameterIDs::filter2Resonance, "RESONANCE"),
+      filterRouting (processor.parameters, ParameterIDs::filterRouting, "ROUTING"),
       ampAttack (processor.parameters, ParameterIDs::ampAttack, "ATTACK"),
       ampDecay (processor.parameters, ParameterIDs::ampDecay, "DECAY"),
       ampSustain (processor.parameters, ParameterIDs::ampSustain, "SUSTAIN"),
       ampRelease (processor.parameters, ParameterIDs::ampRelease, "RELEASE"),
+      filterAttack (processor.parameters, ParameterIDs::filterEnvelopeAttack, "ATTACK"),
+      filterDecay (processor.parameters, ParameterIDs::filterEnvelopeDecay, "DECAY"),
+      filterSustain (processor.parameters, ParameterIDs::filterEnvelopeSustain, "SUSTAIN"),
+      filterRelease (processor.parameters, ParameterIDs::filterEnvelopeRelease, "RELEASE"),
+      filterEnvAmount (processor.parameters, ParameterIDs::filterEnvelopeAmount, "AMOUNT"),
       masterLevel (processor.parameters, ParameterIDs::masterGain, "MASTER"),
       masterTune (processor.parameters, ParameterIDs::masterTune, "TUNE"),
       velocitySensitivity (processor.parameters, ParameterIDs::velocitySensitivity, "VELOCITY"),
@@ -186,10 +196,20 @@ PluginEditor::PluginEditor (AudioProcessor& processor)
     addAndMakeVisible (filterType);
     addAndMakeVisible (filterCutoff);
     addAndMakeVisible (filterResonance);
+    addAndMakeVisible (filter2Enabled);
+    addAndMakeVisible (filter2Type);
+    addAndMakeVisible (filter2Cutoff);
+    addAndMakeVisible (filter2Resonance);
+    addAndMakeVisible (filterRouting);
     addAndMakeVisible (ampAttack);
     addAndMakeVisible (ampDecay);
     addAndMakeVisible (ampSustain);
     addAndMakeVisible (ampRelease);
+    addAndMakeVisible (filterAttack);
+    addAndMakeVisible (filterDecay);
+    addAndMakeVisible (filterSustain);
+    addAndMakeVisible (filterRelease);
+    addAndMakeVisible (filterEnvAmount);
     addAndMakeVisible (masterLevel);
     addAndMakeVisible (masterTune);
     addAndMakeVisible (velocitySensitivity);
@@ -223,9 +243,13 @@ void PluginEditor::paint (juce::Graphics& graphics)
 
     graphics.setColour (orange);
     graphics.setFont (juce::Font (13.0f, juce::Font::bold));
-    graphics.drawText ("FILTER", 24, 496, 180, 20, juce::Justification::left);
-    graphics.drawText ("AMP ENVELOPE", 370, 496, 200, 20, juce::Justification::left);
+    graphics.drawText ("FILTERS", 24, 496, 180, 20, juce::Justification::left);
+    graphics.drawText ("ENVELOPES", 370, 496, 200, 20, juce::Justification::left);
     graphics.drawText ("VOICE", 970, 496, 120, 20, juce::Justification::left);
+    graphics.setColour (secondaryInk);
+    graphics.setFont (juce::Font (11.0f, juce::Font::bold));
+    graphics.drawText ("AMP", 378, 529, 100, 18, juce::Justification::left);
+    graphics.drawText ("FILTER MODULATION", 378, 681, 180, 18, juce::Justification::left);
 }
 
 void PluginEditor::resized()
@@ -252,15 +276,25 @@ void PluginEditor::resized()
     auto envelope = lower.removeFromLeft (envelopeWidth);
     auto master = lower;
 
-    filterEnabled.setBounds (filter.getX() + 14, filter.getY() + 36, 100, 26);
-    filterType.setBounds (filter.getX() + 14, filter.getY() + 68, filter.getWidth() - 28, 50);
-    filterCutoff.setBounds (filter.getX() + 18, filter.getY() + 126, 136, 102);
-    filterResonance.setBounds (filter.getX() + 165, filter.getY() + 126, 136, 102);
+    filterEnabled.setBounds (filter.getX() + 12, filter.getY() + 34, 132, 26);
+    filter2Enabled.setBounds (filter.getX() + 162, filter.getY() + 34, 150, 26);
+    filterType.setBounds (filter.getX() + 12, filter.getY() + 62, 144, 48);
+    filterRouting.setBounds (filter.getX() + 162, filter.getY() + 62, 150, 48);
+    filterCutoff.setBounds (filter.getX() + 12, filter.getY() + 113, 144, 96);
+    filterResonance.setBounds (filter.getX() + 162, filter.getY() + 113, 150, 96);
+    filter2Type.setBounds (filter.getX() + 12, filter.getY() + 211, 144, 48);
+    filter2Cutoff.setBounds (filter.getX() + 12, filter.getY() + 263, 144, 105);
+    filter2Resonance.setBounds (filter.getX() + 162, filter.getY() + 263, 150, 105);
 
     const std::array<ParameterSlider*, 4> envControls { &ampAttack, &ampDecay, &ampSustain, &ampRelease };
     const auto envWidth = (envelope.getWidth() - 32) / 4;
     for (int i = 0; i < static_cast<int> (envControls.size()); ++i)
         envControls[static_cast<size_t> (i)]->setBounds (envelope.getX() + 14 + i * envWidth, envelope.getY() + 88, envWidth, 118);
+
+    const std::array<ParameterSlider*, 5> filterEnvControls { &filterAttack, &filterDecay, &filterSustain, &filterRelease, &filterEnvAmount };
+    const auto filterEnvWidth = (envelope.getWidth() - 28) / static_cast<int> (filterEnvControls.size());
+    for (int i = 0; i < static_cast<int> (filterEnvControls.size()); ++i)
+        filterEnvControls[static_cast<size_t> (i)]->setBounds (envelope.getX() + 10 + i * filterEnvWidth, envelope.getY() + 236, filterEnvWidth, 118);
 
     voiceMode.setBounds (master.getX() + 12, master.getY() + 34, 136, 52);
     polyphony.setBounds (master.getX() + 156, master.getY() + 29, master.getWidth() - 168, 92);

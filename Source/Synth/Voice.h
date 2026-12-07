@@ -28,6 +28,7 @@ public:
     void pitchWheelMoved (int newPitchWheelValue) override;
     void controllerMoved (int controllerNumber, int newControllerValue) override;
     void aftertouchChanged (int newAftertouchValue) override;
+    void channelPressureChanged (int newChannelPressureValue) override;
     void renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int startSample, int numSamples) override;
     void setCurrentPlaybackSampleRate (double newRate) override;
 
@@ -58,6 +59,7 @@ private:
 
     std::array<OscillatorParameters, 4> oscillators;
     RawParameter* masterTune = nullptr;
+    RawParameter* voiceMode = nullptr;
     RawParameter* portamento = nullptr;
     RawParameter* glideTime = nullptr;
     RawParameter* velocitySensitivity = nullptr;
@@ -65,16 +67,33 @@ private:
     RawParameter* filterType = nullptr;
     RawParameter* filterCutoff = nullptr;
     RawParameter* filterResonance = nullptr;
+    RawParameter* filter2Enabled = nullptr;
+    RawParameter* filter2Type = nullptr;
+    RawParameter* filter2Cutoff = nullptr;
+    RawParameter* filter2Resonance = nullptr;
+    RawParameter* filterRouting = nullptr;
+    RawParameter* filterEnvelopeAttack = nullptr;
+    RawParameter* filterEnvelopeDecay = nullptr;
+    RawParameter* filterEnvelopeSustain = nullptr;
+    RawParameter* filterEnvelopeRelease = nullptr;
+    RawParameter* filterEnvelopeAmount = nullptr;
     RawParameter* attack = nullptr;
     RawParameter* decay = nullptr;
     RawParameter* sustain = nullptr;
     RawParameter* release = nullptr;
 
     juce::ADSR ampEnvelope;
+    juce::ADSR filterEnvelope;
     juce::dsp::StateVariableTPTFilter<float> filter;
+    juce::dsp::StateVariableTPTFilter<float> filter2;
+    juce::dsp::StateVariableTPTFilter<float> filter2Serial;
     juce::SmoothedValue<float> filterMix;
+    juce::SmoothedValue<float> filter2Mix;
+    std::array<juce::SmoothedValue<float>, 4> filterRouteGains;
     juce::SmoothedValue<float> smoothedCutoff;
     juce::SmoothedValue<float> smoothedResonance;
+    juce::SmoothedValue<float> smoothedCutoff2;
+    juce::SmoothedValue<float> smoothedResonance2;
     juce::Random random { 0x42524149 };
     std::array<std::array<double, 7>, 4> phases {};
     std::array<std::array<float, 7>, 4> triangleStates {};
@@ -84,12 +103,17 @@ private:
     float modWheel = 0.0f;
     float aftertouch = 0.0f;
     float pitchBendSemitones = 0.0f;
+    double vibratoPhase = 0.0;
     double currentMidiNote = 60.0;
     double targetMidiNote = 60.0;
     int64_t glideSamplesRemaining = 0;
     float lastCutoffTarget = -1.0f;
     float lastResonanceTarget = -1.0f;
+    float lastCutoff2Target = -1.0f;
+    float lastResonance2Target = -1.0f;
     int lastFilterType = -1;
+    int lastFilterType2 = -1;
+    int lastFilterRouting = -1;
     double sampleRate = 44100.0;
 };
 }

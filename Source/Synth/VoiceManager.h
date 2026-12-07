@@ -45,6 +45,7 @@ private:
     Mode getMode() const noexcept;
     bool usesMonoVoice() const noexcept;
     bool retriggersOnLegato() const noexcept;
+    bool anyMonoSustainPedalDown() const noexcept;
     void syncMode();
     int findTopHeldNote() const noexcept;
     void addHeldNote (int channel, int note, float velocity) noexcept;
@@ -54,6 +55,7 @@ private:
     std::atomic<float>* modeParameter = nullptr;
     std::atomic<float>* polyphonyParameter = nullptr;
     std::array<HeldNote, 128> heldNotes {};
+    std::array<bool, 16> monoSustainPedals {};
     uint64_t nextNoteOrder = 1;
     Mode lastMode = Mode::poly;
 };

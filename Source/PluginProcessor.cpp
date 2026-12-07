@@ -10,6 +10,7 @@ namespace
 {
 const juce::StringArray waveformNames { "Sine", "Triangle", "Saw", "Square", "Pulse", "White Noise", "Supersaw" };
 const juce::StringArray filterNames { "Low-pass", "Band-pass", "High-pass" };
+const juce::StringArray filterRoutingNames { "Filter 1", "Filter 2", "Serial 1 > 2", "Parallel" };
 const juce::StringArray voiceModeNames { "Poly", "Mono", "Legato", "Unison (mono)" };
 
 juce::ParameterID parameterID (const juce::String& id)
@@ -80,6 +81,24 @@ juce::AudioProcessorValueTreeState::ParameterLayout AudioProcessor::createParame
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         parameterID (ParameterIDs::filterResonance), "Filter Resonance",
         juce::NormalisableRange<float> { 0.1f, 1.4f, 0.001f }, 0.707f));
+    layout.add (std::make_unique<juce::AudioParameterBool> (
+        parameterID (ParameterIDs::filter2Enabled), "Filter 2 On", false));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        parameterID (ParameterIDs::filter2Type), "Filter 2 Type", filterNames, 0));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (
+        parameterID (ParameterIDs::filter2Cutoff), "Filter 2 Cutoff",
+        juce::NormalisableRange<float> { 20.0f, 20000.0f, 0.01f, 0.25f }, 12000.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (
+        parameterID (ParameterIDs::filter2Resonance), "Filter 2 Resonance",
+        juce::NormalisableRange<float> { 0.1f, 1.4f, 0.001f }, 0.707f));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        parameterID (ParameterIDs::filterRouting), "Filter Routing", filterRoutingNames, 0));
+
+    layout.add (std::make_unique<juce::AudioParameterFloat> (parameterID (ParameterIDs::filterEnvelopeAttack), "Filter Env Attack", juce::NormalisableRange<float> { 0.001f, 10.0f, 0.001f, 0.35f }, 0.01f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (parameterID (ParameterIDs::filterEnvelopeDecay), "Filter Env Decay", juce::NormalisableRange<float> { 0.001f, 10.0f, 0.001f, 0.35f }, 0.2f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (parameterID (ParameterIDs::filterEnvelopeSustain), "Filter Env Sustain", juce::NormalisableRange<float> { 0.0f, 1.0f, 0.001f }, 0.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (parameterID (ParameterIDs::filterEnvelopeRelease), "Filter Env Release", juce::NormalisableRange<float> { 0.005f, 15.0f, 0.001f, 0.35f }, 0.3f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (parameterID (ParameterIDs::filterEnvelopeAmount), "Filter Env Amount", juce::NormalisableRange<float> { -4.0f, 4.0f, 0.001f }, 0.0f));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (parameterID (ParameterIDs::ampAttack), "Amp Attack", juce::NormalisableRange<float> { 0.001f, 10.0f, 0.001f, 0.35f }, 0.005f));
     layout.add (std::make_unique<juce::AudioParameterFloat> (parameterID (ParameterIDs::ampDecay), "Amp Decay", juce::NormalisableRange<float> { 0.001f, 10.0f, 0.001f, 0.35f }, 0.15f));
