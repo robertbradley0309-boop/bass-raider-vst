@@ -52,4 +52,31 @@ target_link_libraries(BASS_RAIDER PRIVATE
     juce::juce_recommended_warning_flags
 )
 
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(BASS_RAIDER_AudioSmokeTest
+        Tests/AudioSmokeTest.cpp
+        Source/PluginProcessor.cpp
+        Source/PluginEditor.cpp
+        Source/Synth/Voice.cpp
+        Source/Synth/VoiceManager.cpp
+    )
+
+    target_include_directories(BASS_RAIDER_AudioSmokeTest PRIVATE Source)
+    target_compile_definitions(BASS_RAIDER_AudioSmokeTest PRIVATE
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_VST3_CAN_REPLACE_VST2=0
+        JUCE_DISPLAY_SPLASH_SCREEN=0
+    )
+    target_link_libraries(BASS_RAIDER_AudioSmokeTest PRIVATE
+        juce::juce_audio_utils
+        juce::juce_dsp
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags
+    )
+
+    add_test(NAME BASS_RAIDER_AudioSmokeTest COMMAND BASS_RAIDER_AudioSmokeTest)
+endif()
+
 

@@ -1,0 +1,113 @@
+#include "PluginProcessor.h"
+#include "ParameterIDs.h"
+
+#include <array>
+#include <cmath>
+#include <iostream>
+
+namespace
+{
+bool setParameter (BassRaider::AudioProcessor& processor, const juce::String& id, float value)
+{
+    auto* parameter = dynamic_cast<juce::RangedAudioParameter*> (processor.parameters.getParameter (id));
+    if (parameter == nullptr)
+        return false;
+
+    parameter->setValueNotifyingHost (parameter->convertTo0to1 (value));
+    return true;
+}
+
+bool renderAndCheck (BassRaider::AudioProcessor& processor, juce::MidiBuffer midi,
+                     const juce::String& label)
+{
+    juce::AudioBuffer<float> audio (2, 512);
+    audio.clear();
+    processor.processBlock (audio, midi);
+
+    auto peak = 0.0f;
+    for (int channel = 0; channel < audio.getNumChannels(); ++channel)
+        for (int sample = 0; sample < audio.getNumSamples(); ++sample)
+        {
+            const auto value = audio.getSample (channel, sample);
+            if (! std::isfinite (value))
+            {
+                std::cerr << label << ": non-finite audio sample\n";
+                return false;
+            }
+            peak = juce::jmax (peak, std::abs (value));
+        }
+
+    if (peak < 1.0e-5f)
+    {
+        std::cerr << label << ": no audible output (peak " << peak << ")\n";
+        return false;
+    }
+
+    std::cout << label << ": peak " << peak << '\n';
+    return true;
+}
+
+bool exerciseVoiceMode (int mode)
+{
+    BassRaider::AudioProcessor processor;
+    processor.prepareToPlay (48000.0, 512);
+
+    if (! setParameter (processor, BassRaider::ParameterIDs::voiceMode, static_cast<float> (mode))
+        || ! setParameter (processor, BassRaider::ParameterIDs::polyphony, 2.0f)
+        || ! setParameter (processor, BassRaider::ParameterIDs::portamento, 1.0f)
+        || ! setParameter (processor, BassRaider::ParameterIDs::glideTime, 0.08f)
+        || ! setParameter (processor, BassRaider::ParameterIDs::filter2Enabled, 1.0f)
+        || ! setParameter (processor, BassRaider::ParameterIDs::filterEnvelopeAmount, 1.5f))
+        return false;
+
+    juce::MidiBuffer midi;
+    midi.addEvent (juce::MidiMessage::noteOn (1, 36, 1.0f), 0);
+    midi.addEvent (juce::MidiMessage::controllerEvent (1, 64, 127), 24);
+    midi.addEvent (juce::MidiMessage::noteOn (1, 43, 0.8f), 96);
+    midi.addEvent (juce::MidiMessage::pitchWheel (1, 10000), 128);
+    midi.addEvent (juce::MidiMessage::controllerEvent (1, 1, 100), 160);
+    midi.addEvent (juce::MidiMessage::channelPressureChange (1, 96), 192);
+    midi.addEvent (juce::MidiMessage::aftertouchChange (1, 43, 110), 224);
+
+    if (! renderAndCheck (processor, midi, "voice mode " + juce::String (mode)))
+        return false;
+
+    for (int routing = 0; routing < 4; ++routing)
+    {
+        if (! setParameter (processor, BassRaider::ParameterIDs::filterRouting, static_cast<float> (routing)))
+            return false;
+        juce::MidiBuffer sustainAndNotesOff;
+        sustainAndNotesOff.addEvent (juce::MidiMessage::noteOff (1, 43), 0);
+        sustainAndNotesOff.addEvent (juce::MidiMessage::controllerEvent (1, 64, 0), 32);
+        sustainAndNotesOff.addEvent (juce::MidiMessage::noteOff (1, 36), 64);
+        if (! renderAndCheck (processor, sustainAndNotesOff,
+                             "filter route " + juce::String (routing) + " / voice mode " + juce::String (mode)))
+            return false;
+    }
+
+    juce::MemoryBlock savedState;
+    processor.getStateInformation (savedState);
+    BassRaider::AudioProcessor restored;
+    restored.setStateInformation (savedState.getData(), static_cast<int> (savedState.getSize()));
+    const auto* restoredRouting = restored.parameters.getRawParameterValue (BassRaider::ParameterIDs::filterRouting);
+    if (restoredRouting == nullptr || juce::roundToInt (restoredRouting->load()) != 3)
+    {
+        std::cerr << "Filter routing did not survive state restore\n";
+        return false;
+    }
+
+    processor.releaseResources();
+    restored.releaseResources();
+    return true;
+}
+}
+
+int main()
+{
+    for (int mode = 0; mode < 4; ++mode)
+        if (! exerciseVoiceMode (mode))
+            return 1;
+
+    std::cout << "Audio smoke tests passed\n";
+    return 0;
+}
