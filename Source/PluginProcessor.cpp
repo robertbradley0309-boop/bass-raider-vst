@@ -10,6 +10,7 @@ namespace
 {
 const juce::StringArray waveformNames { "Sine", "Triangle", "Saw", "Square", "Pulse", "White Noise", "Supersaw" };
 const juce::StringArray filterNames { "Low-pass", "Band-pass", "High-pass" };
+const juce::StringArray voiceModeNames { "Poly", "Mono", "Legato", "Unison (mono)" };
 
 juce::ParameterID parameterID (const juce::String& id)
 {
@@ -19,7 +20,8 @@ juce::ParameterID parameterID (const juce::String& id)
 
 AudioProcessor::AudioProcessor()
     : juce::AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
-      parameters (*this, nullptr, "BASS_RAIDER_PARAMETERS", createParameterLayout())
+      parameters (*this, nullptr, "BASS_RAIDER_PARAMETERS", createParameterLayout()),
+      synthesiser (parameters)
 {
     for (int i = 0; i < 32; ++i)
         synthesiser.addVoice (new SynthVoice (parameters));
@@ -39,6 +41,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout AudioProcessor::createParame
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         parameterID (ParameterIDs::masterTune), "Master Tune",
         juce::NormalisableRange<float> { -100.0f, 100.0f, 0.01f }, 0.0f));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        parameterID (ParameterIDs::voiceMode), "Voice Mode", voiceModeNames, 0));
+    layout.add (std::make_unique<juce::AudioParameterInt> (
+        parameterID (ParameterIDs::polyphony), "Polyphony", 1, 32, 32));
+    layout.add (std::make_unique<juce::AudioParameterBool> (
+        parameterID (ParameterIDs::portamento), "Portamento", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (
+        parameterID (ParameterIDs::glideTime), "Glide Time",
+        juce::NormalisableRange<float> { 0.001f, 2.0f, 0.001f, 0.35f }, 0.08f));
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         parameterID (ParameterIDs::velocitySensitivity), "Velocity Sensitivity",
         juce::NormalisableRange<float> { 0.0f, 1.0f, 0.001f }, 0.75f));

@@ -2,7 +2,7 @@
 
 #include <juce_audio_utils/juce_audio_utils.h>
 
-#include "Synth/Voice.h"
+#include "Synth/VoiceManager.h"
 
 namespace BassRaider
 {
@@ -41,7 +41,7 @@ public:
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
-    juce::Synthesiser synthesiser;
+    VoiceManager synthesiser;
     juce::SmoothedValue<float> masterGain;
     std::atomic<float>* masterGainDb = nullptr;
 

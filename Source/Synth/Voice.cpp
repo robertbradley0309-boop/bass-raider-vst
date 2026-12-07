@@ -45,6 +45,8 @@ SynthVoice::SynthVoice (juce::AudioProcessorValueTreeState& state)
     }
 
     masterTune = state.getRawParameterValue (ParameterIDs::masterTune);
+    portamento = state.getRawParameterValue (ParameterIDs::portamento);
+    glideTime = state.getRawParameterValue (ParameterIDs::glideTime);
     velocitySensitivity = state.getRawParameterValue (ParameterIDs::velocitySensitivity);
     filterEnabled = state.getRawParameterValue (ParameterIDs::filterEnabled);
     filterType = state.getRawParameterValue (ParameterIDs::filterType);
@@ -87,6 +89,9 @@ void SynthVoice::setCurrentPlaybackSampleRate (double newRate)
 
 void SynthVoice::startNote (int midiNoteNumber, float velocity, juce::SynthesiserSound*, int pitchWheelPosition)
 {
+    currentMidiNote = static_cast<double> (midiNoteNumber);
+    targetMidiNote = currentMidiNote;
+    glideSamplesRemaining = 0;
     const auto sensitivity = juce::jlimit (0.0f, 1.0f, read (velocitySensitivity, 0.75f));
     velocityLevel = (1.0f - sensitivity) + sensitivity * juce::jlimit (0.0f, 1.0f, velocity);
     pitchWheelMoved (pitchWheelPosition);
@@ -113,6 +118,27 @@ void SynthVoice::startNote (int midiNoteNumber, float velocity, juce::Synthesise
     ampEnvelope.reset();
     ampEnvelope.noteOn();
     filter.reset();
+}
+
+void SynthVoice::continueNote (int midiNoteNumber, float velocity, bool retriggerEnvelope) noexcept
+{
+    targetMidiNote = static_cast<double> (midiNoteNumber);
+    const auto useGlide = read (portamento, 0.0f) >= 0.5f;
+    const auto duration = juce::jlimit (0.001f, 2.0f, read (glideTime, 0.08f));
+    glideSamplesRemaining = useGlide
+        ? std::max<int64_t> (1, static_cast<int64_t> (duration * sampleRate))
+        : 0;
+    if (glideSamplesRemaining == 0)
+        currentMidiNote = targetMidiNote;
+
+    const auto sensitivity = juce::jlimit (0.0f, 1.0f, read (velocitySensitivity, 0.75f));
+    velocityLevel = (1.0f - sensitivity) + sensitivity * juce::jlimit (0.0f, 1.0f, velocity);
+
+    if (retriggerEnvelope)
+    {
+        ampEnvelope.reset();
+        ampEnvelope.noteOn();
+    }
 }
 
 void SynthVoice::stopNote (float, bool allowTailOff)
@@ -224,11 +250,20 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
     const auto channels = outputBuffer.getNumChannels();
     auto* left = outputBuffer.getWritePointer (0);
     auto* right = channels > 1 ? outputBuffer.getWritePointer (1) : left;
-    const auto midiNote = getCurrentlyPlayingNote();
     const auto masterCents = read (masterTune, 0.0f);
 
     for (int sampleIndex = startSample; sampleIndex < startSample + numSamples; ++sampleIndex)
     {
+        if (glideSamplesRemaining > 0)
+        {
+            currentMidiNote += (targetMidiNote - currentMidiNote) / static_cast<double> (glideSamplesRemaining);
+            --glideSamplesRemaining;
+        }
+        else
+        {
+            currentMidiNote = targetMidiNote;
+        }
+
         float leftSum = 0.0f;
         float rightSum = 0.0f;
         float totalLevel = 0.0f;
@@ -250,7 +285,7 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
             const auto detune = juce::jlimit (0.0f, 100.0f, read (osc.detune, 12.0f));
             const auto requestedUnison = juce::jlimit (1, maxUnisonVoices, juce::roundToInt (read (osc.unison, 1.0f)));
             const auto unisonCount = waveform == 6 ? juce::jmax (5, requestedUnison) : requestedUnison;
-            const auto baseNote = static_cast<double> (midiNote) + static_cast<double> (octave * 12.0f + semitone + pitchBendSemitones);
+            const auto baseNote = currentMidiNote + static_cast<double> (octave * 12.0f + semitone + pitchBendSemitones);
             const auto baseFrequency = midiA4 * std::pow (2.0, (baseNote - 69.0 + (static_cast<double> (fine + masterCents) / 100.0)) / 12.0);
             const auto basePan = juce::jlimit (-1.0f, 1.0f, read (osc.pan, 0.0f));
             const auto spread = juce::jlimit (0.0f, 1.0f, read (osc.spread, 0.5f));

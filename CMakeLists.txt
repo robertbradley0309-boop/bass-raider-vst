@@ -31,6 +31,7 @@ target_sources(BASS_RAIDER PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
     Source/Synth/Voice.cpp
+    Source/Synth/VoiceManager.cpp
 )
 
 target_include_directories(BASS_RAIDER PRIVATE Source)

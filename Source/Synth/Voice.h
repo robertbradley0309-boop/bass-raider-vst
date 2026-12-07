@@ -23,6 +23,7 @@ public:
 
     bool canPlaySound (juce::SynthesiserSound* sound) override;
     void startNote (int midiNoteNumber, float velocity, juce::SynthesiserSound*, int pitchWheelPosition) override;
+    void continueNote (int midiNoteNumber, float velocity, bool retriggerEnvelope) noexcept;
     void stopNote (float velocity, bool allowTailOff) override;
     void pitchWheelMoved (int newPitchWheelValue) override;
     void controllerMoved (int controllerNumber, int newControllerValue) override;
@@ -57,6 +58,8 @@ private:
 
     std::array<OscillatorParameters, 4> oscillators;
     RawParameter* masterTune = nullptr;
+    RawParameter* portamento = nullptr;
+    RawParameter* glideTime = nullptr;
     RawParameter* velocitySensitivity = nullptr;
     RawParameter* filterEnabled = nullptr;
     RawParameter* filterType = nullptr;
@@ -81,6 +84,9 @@ private:
     float modWheel = 0.0f;
     float aftertouch = 0.0f;
     float pitchBendSemitones = 0.0f;
+    double currentMidiNote = 60.0;
+    double targetMidiNote = 60.0;
+    int64_t glideSamplesRemaining = 0;
     float lastCutoffTarget = -1.0f;
     float lastResonanceTarget = -1.0f;
     int lastFilterType = -1;

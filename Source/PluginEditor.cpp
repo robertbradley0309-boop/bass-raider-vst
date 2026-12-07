@@ -156,10 +156,14 @@ PluginEditor::PluginEditor (AudioProcessor& processor)
       ampRelease (processor.parameters, ParameterIDs::ampRelease, "RELEASE"),
       masterLevel (processor.parameters, ParameterIDs::masterGain, "MASTER"),
       masterTune (processor.parameters, ParameterIDs::masterTune, "TUNE"),
-      velocitySensitivity (processor.parameters, ParameterIDs::velocitySensitivity, "VELOCITY")
+      velocitySensitivity (processor.parameters, ParameterIDs::velocitySensitivity, "VELOCITY"),
+      voiceMode (processor.parameters, ParameterIDs::voiceMode, "VOICE MODE"),
+      polyphony (processor.parameters, ParameterIDs::polyphony, "VOICES"),
+      portamento (processor.parameters, ParameterIDs::portamento, "PORTAMENTO"),
+      glideTime (processor.parameters, ParameterIDs::glideTime, "GLIDE")
 {
     setResizable (true, true);
-    setResizeLimits (1000, 700, 1800, 1300);
+    setResizeLimits (1280, 900, 1800, 1300);
     setSize (1280, 900);
 
     productName.setText ("BASS RAIDER", juce::dontSendNotification);
@@ -189,6 +193,10 @@ PluginEditor::PluginEditor (AudioProcessor& processor)
     addAndMakeVisible (masterLevel);
     addAndMakeVisible (masterTune);
     addAndMakeVisible (velocitySensitivity);
+    addAndMakeVisible (voiceMode);
+    addAndMakeVisible (polyphony);
+    addAndMakeVisible (portamento);
+    addAndMakeVisible (glideTime);
 }
 
 void PluginEditor::paint (juce::Graphics& graphics)
@@ -254,9 +262,16 @@ void PluginEditor::resized()
     for (int i = 0; i < static_cast<int> (envControls.size()); ++i)
         envControls[static_cast<size_t> (i)]->setBounds (envelope.getX() + 14 + i * envWidth, envelope.getY() + 88, envWidth, 118);
 
-    const std::array<ParameterSlider*, 3> voiceControls { &masterLevel, &masterTune, &velocitySensitivity };
-    const auto voiceWidth = (master.getWidth() - 24) / 3;
-    for (int i = 0; i < static_cast<int> (voiceControls.size()); ++i)
-        voiceControls[static_cast<size_t> (i)]->setBounds (master.getX() + 10 + i * voiceWidth, master.getY() + 88, voiceWidth, 118);
+    voiceMode.setBounds (master.getX() + 12, master.getY() + 34, 136, 52);
+    polyphony.setBounds (master.getX() + 156, master.getY() + 29, master.getWidth() - 168, 92);
+
+    const std::array<ParameterSlider*, 3> masterControls { &masterLevel, &masterTune, &velocitySensitivity };
+    const auto masterControlWidth = (master.getWidth() - 32) / 3;
+    for (int i = 0; i < static_cast<int> (masterControls.size()); ++i)
+        masterControls[static_cast<size_t> (i)]->setBounds (master.getX() + 12 + i * masterControlWidth,
+                                                           master.getY() + 132, masterControlWidth, 118);
+
+    portamento.setBounds (master.getX() + 12, master.getY() + 266, 140, 30);
+    glideTime.setBounds (master.getX() + 150, master.getY() + 254, master.getWidth() - 162, 118);
 }
 }

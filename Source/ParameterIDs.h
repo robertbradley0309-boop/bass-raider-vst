@@ -11,6 +11,10 @@ inline juce::String oscillator (int index, const juce::String& parameter)
 
 inline constexpr const char* masterGain = "master.gain";
 inline constexpr const char* masterTune = "master.tune";
+inline constexpr const char* voiceMode = "voice.mode";
+inline constexpr const char* polyphony = "voice.polyphony";
+inline constexpr const char* portamento = "voice.portamento";
+inline constexpr const char* glideTime = "voice.glideTime";
 inline constexpr const char* velocitySensitivity = "voice.velocitySensitivity";
 inline constexpr const char* filterEnabled = "filter.enabled";
 inline constexpr const char* filterType = "filter.type";

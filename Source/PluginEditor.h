@@ -82,5 +82,9 @@ private:
     ParameterSlider masterLevel;
     ParameterSlider masterTune;
     ParameterSlider velocitySensitivity;
+    ParameterCombo voiceMode;
+    ParameterSlider polyphony;
+    ParameterToggle portamento;
+    ParameterSlider glideTime;
 };
 }
