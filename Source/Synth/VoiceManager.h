@@ -22,13 +22,13 @@ public:
     void handleChannelPressure (int midiChannel, int channelPressureValue) override;
 
 protected:
-    SynthesiserVoice* findFreeVoice (SynthesiserSound* soundToPlay,
-                                     int midiChannel,
-                                     int midiNoteNumber,
-                                     bool stealIfNoneAvailable) const override;
-    SynthesiserVoice* findVoiceToSteal (SynthesiserSound* soundToPlay,
-                                        int midiChannel,
-                                        int midiNoteNumber) const override;
+    juce::SynthesiserVoice* findFreeVoice (juce::SynthesiserSound* soundToPlay,
+                                           int midiChannel,
+                                           int midiNoteNumber,
+                                           bool stealIfNoneAvailable) const override;
+    juce::SynthesiserVoice* findVoiceToSteal (juce::SynthesiserSound* soundToPlay,
+                                              int midiChannel,
+                                              int midiNoteNumber) const override;
 
 private:
     enum class Mode { poly, mono, legato, unison };

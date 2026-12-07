@@ -246,8 +246,8 @@ void VoiceManager::handleChannelPressure (int midiChannel, int channelPressureVa
         voice->channelPressureChanged (channelPressureValue);
 }
 
-SynthesiserVoice* VoiceManager::findFreeVoice (SynthesiserSound* soundToPlay, int midiChannel,
-                                                int midiNoteNumber, bool stealIfNoneAvailable) const
+juce::SynthesiserVoice* VoiceManager::findFreeVoice (juce::SynthesiserSound* soundToPlay, int midiChannel,
+                                                      int midiNoteNumber, bool stealIfNoneAvailable) const
 {
     const auto voiceLimit = usesMonoVoice() ? 1 : juce::jlimit (1, voices.size(), juce::roundToInt (read (polyphonyParameter, 32.0f)));
     for (int i = 0; i < voiceLimit; ++i)
@@ -260,11 +260,11 @@ SynthesiserVoice* VoiceManager::findFreeVoice (SynthesiserSound* soundToPlay, in
     return stealIfNoneAvailable ? findVoiceToSteal (soundToPlay, midiChannel, midiNoteNumber) : nullptr;
 }
 
-SynthesiserVoice* VoiceManager::findVoiceToSteal (SynthesiserSound* soundToPlay, int, int) const
+juce::SynthesiserVoice* VoiceManager::findVoiceToSteal (juce::SynthesiserSound* soundToPlay, int, int) const
 {
     const auto voiceLimit = usesMonoVoice() ? 1 : juce::jlimit (1, voices.size(), juce::roundToInt (read (polyphonyParameter, 32.0f)));
-    SynthesiserVoice* oldestReleased = nullptr;
-    SynthesiserVoice* oldestActive = nullptr;
+    juce::SynthesiserVoice* oldestReleased = nullptr;
+    juce::SynthesiserVoice* oldestActive = nullptr;
 
     for (int i = 0; i < voiceLimit; ++i)
     {
