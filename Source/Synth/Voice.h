@@ -1,0 +1,89 @@
+﻿#pragma once
+
+#include <juce_audio_basics/juce_audio_basics.h>
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_dsp/juce_dsp.h>
+
+#include <array>
+#include <atomic>
+
+namespace BassRaider
+{
+class SynthSound final : public juce::SynthesiserSound
+{
+public:
+    bool appliesToNote (int) override { return true; }
+    bool appliesToChannel (int) override { return true; }
+};
+
+class SynthVoice final : public juce::SynthesiserVoice
+{
+public:
+    explicit SynthVoice (juce::AudioProcessorValueTreeState& state);
+
+    bool canPlaySound (juce::SynthesiserSound* sound) override;
+    void startNote (int midiNoteNumber, float velocity, juce::SynthesiserSound*, int pitchWheelPosition) override;
+    void stopNote (float velocity, bool allowTailOff) override;
+    void pitchWheelMoved (int newPitchWheelValue) override;
+    void controllerMoved (int controllerNumber, int newControllerValue) override;
+    void aftertouchChanged (int newAftertouchValue) override;
+    void renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int startSample, int numSamples) override;
+    void setCurrentPlaybackSampleRate (double newRate) override;
+
+private:
+    using RawParameter = std::atomic<float>;
+
+    struct OscillatorParameters
+    {
+        RawParameter* enabled = nullptr;
+        RawParameter* waveform = nullptr;
+        RawParameter* level = nullptr;
+        RawParameter* pan = nullptr;
+        RawParameter* octave = nullptr;
+        RawParameter* semitone = nullptr;
+        RawParameter* fine = nullptr;
+        RawParameter* phase = nullptr;
+        RawParameter* pulseWidth = nullptr;
+        RawParameter* unison = nullptr;
+        RawParameter* detune = nullptr;
+        RawParameter* spread = nullptr;
+    };
+
+    static float read (const RawParameter* parameter, float fallback) noexcept;
+    static double polyBlep (double phase, double increment) noexcept;
+    float renderWaveform (int waveform, double phase, double increment, float pulseWidth,
+                          float& triangleState) noexcept;
+    static juce::dsp::StateVariableTPTFilter<float>::Type getFilterType (int choice) noexcept;
+
+    std::array<OscillatorParameters, 4> oscillators;
+    RawParameter* masterTune = nullptr;
+    RawParameter* velocitySensitivity = nullptr;
+    RawParameter* filterEnabled = nullptr;
+    RawParameter* filterType = nullptr;
+    RawParameter* filterCutoff = nullptr;
+    RawParameter* filterResonance = nullptr;
+    RawParameter* attack = nullptr;
+    RawParameter* decay = nullptr;
+    RawParameter* sustain = nullptr;
+    RawParameter* release = nullptr;
+
+    juce::ADSR ampEnvelope;
+    juce::dsp::StateVariableTPTFilter<float> filter;
+    juce::SmoothedValue<float> filterMix;
+    juce::SmoothedValue<float> smoothedCutoff;
+    juce::SmoothedValue<float> smoothedResonance;
+    juce::Random random { 0x42524149 };
+    std::array<std::array<double, 7>, 4> phases {};
+    std::array<std::array<float, 7>, 4> triangleStates {};
+    std::array<float, 4> pinkNoiseState {};
+
+    float velocityLevel = 1.0f;
+    float modWheel = 0.0f;
+    float aftertouch = 0.0f;
+    float pitchBendSemitones = 0.0f;
+    float lastCutoffTarget = -1.0f;
+    float lastResonanceTarget = -1.0f;
+    int lastFilterType = -1;
+    double sampleRate = 44100.0;
+};
+}

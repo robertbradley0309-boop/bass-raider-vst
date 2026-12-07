@@ -1,0 +1,18 @@
+# CMake and IDE output
+/build/
+/cmake-build-*/
+/.vs/
+*.user
+*.suo
+*.VC.db
+*.VC.opendb
+
+# Local preset files; factory presets are tracked
+/Presets/User/*
+!/Presets/User/README.md
+
+# Temporary and packaging output
+*.tmp
+*.zip
+*.7z
+*.log
