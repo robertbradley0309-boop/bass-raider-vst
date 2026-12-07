@@ -172,6 +172,31 @@ juce::AudioProcessorValueTreeState::ParameterLayout AudioProcessor::createParame
     layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("compressor", "makeup"), "Compressor Makeup", juce::NormalisableRange<float> { 0.0f, 24.0f, 0.01f }, 0.0f));
     layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("compressor", "mix"), "Compressor Mix", juce::NormalisableRange<float> { 0.0f, 1.0f, 0.001f }, 1.0f));
 
+    layout.add (std::make_unique<juce::AudioParameterBool> (effectId ("eq", "enabled"), "EQ On", false));
+    const std::array<juce::String, 4> eqBands { "lowShelf", "lowMid", "highMid", "highShelf" };
+    const std::array<float, 4> eqFrequencies { 120.0f, 350.0f, 3000.0f, 10000.0f };
+    for (size_t i = 0; i < eqBands.size(); ++i)
+    {
+        layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("eq", eqBands[i] + ".frequency"), eqBands[i] + " Frequency", juce::NormalisableRange<float> { 20.0f, 20000.0f, 0.1f, 0.25f }, eqFrequencies[i]));
+        layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("eq", eqBands[i] + ".gain"), eqBands[i] + " Gain", juce::NormalisableRange<float> { -18.0f, 18.0f, 0.01f }, 0.0f));
+        layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("eq", eqBands[i] + ".q"), eqBands[i] + " Q", juce::NormalisableRange<float> { 0.2f, 10.0f, 0.001f, 0.4f }, 0.707f));
+    }
+
+    layout.add (std::make_unique<juce::AudioParameterBool> (effectId ("stereo", "enabled"), "Stereo Width On", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("stereo", "width"), "Stereo Width", juce::NormalisableRange<float> { 0.0f, 2.0f, 0.001f }, 1.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("stereo", "balance"), "Stereo Balance", juce::NormalisableRange<float> { -1.0f, 1.0f, 0.001f }, 0.0f));
+    layout.add (std::make_unique<juce::AudioParameterBool> (effectId ("stereo", "monoBass"), "Mono Low Frequencies", true));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("stereo", "bassCutoff"), "Mono Bass Cutoff", juce::NormalisableRange<float> { 30.0f, 400.0f, 0.1f, 0.4f }, 120.0f));
+
+    const juce::StringArray effectFilterTypes { "Low-pass", "Band-pass", "High-pass" };
+    layout.add (std::make_unique<juce::AudioParameterBool> (effectId ("filter", "enabled"), "Filter Effect On", false));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (effectId ("filter", "type"), "Filter Effect Type", effectFilterTypes, 0));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("filter", "cutoff"), "Filter Effect Cutoff", juce::NormalisableRange<float> { 20.0f, 20000.0f, 0.1f, 0.25f }, 1000.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("filter", "resonance"), "Filter Effect Resonance", juce::NormalisableRange<float> { 0.1f, 1.4f, 0.001f }, 0.707f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("filter", "rate"), "Filter Effect Rate", juce::NormalisableRange<float> { 0.05f, 20.0f, 0.001f, 0.35f }, 0.5f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("filter", "amount"), "Filter Effect Amount", juce::NormalisableRange<float> { 0.0f, 4.0f, 0.001f }, 0.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("filter", "mix"), "Filter Effect Mix", juce::NormalisableRange<float> { 0.0f, 1.0f, 0.001f }, 0.5f));
+
     return layout;
 }
 

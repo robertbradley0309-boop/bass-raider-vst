@@ -179,7 +179,11 @@ bool effectsChangeAndProcessAudio()
         || ! setParameter (effected, BassRaider::ParameterIDs::effect ("reverb", "enabled"), 1.0f)
         || ! setParameter (effected, BassRaider::ParameterIDs::effect ("phaser", "enabled"), 1.0f)
         || ! setParameter (effected, BassRaider::ParameterIDs::effect ("flanger", "enabled"), 1.0f)
-        || ! setParameter (effected, BassRaider::ParameterIDs::effect ("compressor", "enabled"), 1.0f))
+        || ! setParameter (effected, BassRaider::ParameterIDs::effect ("compressor", "enabled"), 1.0f)
+        || ! setParameter (effected, BassRaider::ParameterIDs::effect ("eq", "enabled"), 1.0f)
+        || ! setParameter (effected, BassRaider::ParameterIDs::effect ("stereo", "enabled"), 1.0f)
+        || ! setParameter (effected, BassRaider::ParameterIDs::effect ("filter", "enabled"), 1.0f)
+        || ! setParameter (effected, BassRaider::ParameterIDs::effect ("filter", "amount"), 1.0f))
         return false;
 
     juce::AudioBuffer<float> chainAudio (2, 512);
@@ -204,7 +208,7 @@ bool effectsChangeAndProcessAudio()
         return false;
     }
 
-    std::cout << "Distortion changed audio and chorus/phaser/flanger/delay/reverb/compressor processed cleanly\n";
+    std::cout << "Distortion changed audio and the full effect rack processed cleanly\n";
     return true;
 }
 }
