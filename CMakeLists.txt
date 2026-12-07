@@ -30,6 +30,7 @@ juce_generate_juce_header(BASS_RAIDER)
 target_sources(BASS_RAIDER PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
+    Source/Effects/EffectsProcessor.cpp
     Source/Synth/Voice.cpp
     Source/Synth/VoiceManager.cpp
     Source/Synth/LFO.cpp
@@ -59,6 +60,7 @@ if(BUILD_TESTING)
         Tests/AudioSmokeTest.cpp
         Source/PluginProcessor.cpp
         Source/PluginEditor.cpp
+        Source/Effects/EffectsProcessor.cpp
         Source/Synth/Voice.cpp
         Source/Synth/VoiceManager.cpp
         Source/Synth/LFO.cpp

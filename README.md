@@ -1,10 +1,10 @@
-﻿# BASS RAIDER
+# BASS RAIDER
 
 BASS RAIDER is a JUCE-based VST3 instrument for Windows, designed for original UK garage, bassline, house, and rave sounds.
 
 ## Project status
 
-The project is in Stage 2. JUCE 9.0.7 and the source tree are on `E:\BASS_RAIDER`. The Windows x64 VST3 has compiled on GitHub Actions and passed pluginval 1.0.4 at strictness level 5, with GUI tests skipped on the headless runner. The current CI workflow also runs a MIDI audio smoke test for all voice modes and filter routes. The local PC does not have the MSVC toolchain installed; Visual Studio's C++ workload preflight reported 5.93 GB required on C: with recommended components, or 1.2 GB for the required-only workload.
+The project is in Stage 3. JUCE 9.0.7 and the source tree are on `E:\BASS_RAIDER`. The Windows x64 VST3 has compiled on GitHub Actions and passed pluginval 1.0.4 at strictness level 5, with GUI tests skipped on the headless runner. The current Release VST3 includes four per-voice LFOs and 16 working modulation routes. CI ran MIDI/audio smoke tests across all voice modes and filter routes, verified that an LFO pitch route changes rendered audio, and passed pluginval 1.0.4 at strictness 5 (GUI tests skipped on the headless runner). The validated bundle is saved at `E:\BASS_RAIDER\build\github-artifact-47943636745\`; [view the successful Windows run](https://github.com/robertbradley0309-boop/bass-raider-vst/actions/runs/47943636745). The local PC does not have the MSVC toolchain installed; Visual Studio's C++ workload preflight reported 5.93 GB required on C: with recommended components, or 1.2 GB for the required-only workload.
 
 ## Build prerequisites
 

@@ -44,4 +44,9 @@ inline juce::String modulation (int index, const juce::String& parameter)
 {
     return "mod" + juce::String (index + 1) + "." + parameter;
 }
+
+inline juce::String effect (const juce::String& name, const juce::String& parameter)
+{
+    return "fx." + name + "." + parameter;
+}
 }

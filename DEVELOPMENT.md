@@ -1,4 +1,4 @@
-﻿# Development checklist
+# Development checklist
 
 ## Verified
 
@@ -10,16 +10,19 @@
 - [x] Implement oscillator tuning, phase, pulse width, unison, detune, pan, and stereo spread controls.
 - [x] Implement smoothed per-voice state-variable low-pass, band-pass, and high-pass filters; second filter; serial/parallel routing; filter ADSR; and filter bypass crossfades.
 - [x] Implement APVTS plugin state save/restore and a custom white/orange editor.
+- [x] Add four per-voice LFOs with sine, triangle, saw up/down, square, sample-and-hold, rate, phase, amount, retrigger, and unipolar options.
+- [x] Add 16 real modulation routes for LFOs, amp/filter envelopes, velocity, mod wheel, aftertouch, note number, and random to oscillator pitch/level/pulse width, filter cutoff/resonance, and pan.
 - [x] Build the x64 Release VST3 on a GitHub-hosted Windows 2022 runner.
 - [x] Pass pluginval 1.0.4 at strictness level 5 (GUI checks skipped on the headless runner).
-- [x] Pass the automated MIDI/audio smoke test for all four voice modes and four filter routes, checking finite audible output and filter-routing state restoration.
-- [x] Download the validated VST3 to `E:\BASS_RAIDER\build\github-artifact-47941899767\`.
-- [x] Download the pluginval log to `E:\BASS_RAIDER\build\pluginval-logs-47941899767\`.
+- [x] Pass the automated MIDI/audio smoke test for all four voice modes and filter routes, finite audible output, state restoration, and a render comparison proving LFO modulation changes oscillator pitch.
+- [x] Pass pluginval strictness 5 with the LFO and modulation parameters exposed to the host (176 parameter tests).
+- [x] Download the validated VST3 to `E:\BASS_RAIDER\build\github-artifact-47943636745\`.
+- [x] Download the pluginval log to `E:\BASS_RAIDER\build\pluginval-logs-47943636745\`.
 
 ## In progress / remaining
 
-- [ ] Stage 3: four tempo-aware LFOs and a 16-slot modulation matrix.
-- [ ] Stage 3: wavetable playback, built-in tables, WAV import/conversion, and position modulation.
+- [ ] Stage 3 remaining: host-tempo sync/divisions for LFOs, and visible/editable LFO and modulation-matrix pages.
+- [ ] Stage 3 remaining: wavetable playback, built-in tables, WAV import/conversion, and position modulation.
 - [ ] Stage 4: functional effects rack and DSP checks.
 - [ ] Stage 5: 100 designed factory presets plus user preset save/load/import/export and browser.
 - [ ] Stage 6: complete resizable multi-page GUI, interactive displays, preset browser, and virtual keyboard.

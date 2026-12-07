@@ -22,7 +22,8 @@ juce::ParameterID parameterID (const juce::String& id)
 AudioProcessor::AudioProcessor()
     : juce::AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       parameters (*this, nullptr, "BASS_RAIDER_PARAMETERS", createParameterLayout()),
-      synthesiser (parameters)
+      synthesiser (parameters),
+      effects (parameters)
 {
     for (int i = 0; i < 32; ++i)
         synthesiser.addVoice (new SynthVoice (parameters));
@@ -131,6 +132,29 @@ juce::AudioProcessorValueTreeState::ParameterLayout AudioProcessor::createParame
         layout.add (std::make_unique<juce::AudioParameterBool> (parameterID (id ("invert")), "Mod " + number + " Invert", false));
     }
 
+    const auto effectId = [] (const juce::String& effect, const juce::String& parameter)
+    {
+        return parameterID (ParameterIDs::effect (effect, parameter));
+    };
+    const juce::StringArray distortionTypes { "Soft Clip", "Hard Clip", "Saturation", "Overdrive", "Fuzz", "Bitcrush" };
+    layout.add (std::make_unique<juce::AudioParameterBool> (effectId ("distortion", "enabled"), "Distortion On", false));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (effectId ("distortion", "type"), "Distortion Type", distortionTypes, 2));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("distortion", "drive"), "Distortion Drive", juce::NormalisableRange<float> { 0.0f, 36.0f, 0.01f }, 6.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("distortion", "mix"), "Distortion Mix", juce::NormalisableRange<float> { 0.0f, 1.0f, 0.001f }, 0.5f));
+    layout.add (std::make_unique<juce::AudioParameterBool> (effectId ("chorus", "enabled"), "Chorus On", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("chorus", "rate"), "Chorus Rate", juce::NormalisableRange<float> { 0.05f, 8.0f, 0.001f, 0.4f }, 0.25f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("chorus", "depth"), "Chorus Depth", juce::NormalisableRange<float> { 0.0f, 1.0f, 0.001f }, 0.3f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("chorus", "mix"), "Chorus Mix", juce::NormalisableRange<float> { 0.0f, 1.0f, 0.001f }, 0.25f));
+    layout.add (std::make_unique<juce::AudioParameterBool> (effectId ("delay", "enabled"), "Delay On", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("delay", "timeMs"), "Delay Time", juce::NormalisableRange<float> { 1.0f, 1900.0f, 0.1f, 0.4f }, 375.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("delay", "feedback"), "Delay Feedback", juce::NormalisableRange<float> { 0.0f, 0.85f, 0.001f }, 0.35f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("delay", "mix"), "Delay Mix", juce::NormalisableRange<float> { 0.0f, 1.0f, 0.001f }, 0.25f));
+    layout.add (std::make_unique<juce::AudioParameterBool> (effectId ("reverb", "enabled"), "Reverb On", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("reverb", "size"), "Reverb Size", juce::NormalisableRange<float> { 0.05f, 0.95f, 0.001f }, 0.5f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("reverb", "damping"), "Reverb Damping", juce::NormalisableRange<float> { 0.0f, 1.0f, 0.001f }, 0.5f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("reverb", "wet"), "Reverb Wet", juce::NormalisableRange<float> { 0.0f, 1.0f, 0.001f }, 0.2f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("reverb", "width"), "Reverb Width", juce::NormalisableRange<float> { 0.0f, 1.0f, 0.001f }, 1.0f));
+
     return layout;
 }
 
@@ -140,12 +164,13 @@ void AudioProcessor::prepareToPlay (double sampleRate, int maximumExpectedSample
     masterGain.reset (sampleRate, 0.02);
     const auto initialGain = masterGainDb != nullptr ? juce::Decibels::decibelsToGain (masterGainDb->load()) : 0.5f;
     masterGain.setCurrentAndTargetValue (initialGain);
-    juce::ignoreUnused (maximumExpectedSamplesPerBlock);
+    effects.prepare (sampleRate, maximumExpectedSamplesPerBlock, getTotalNumOutputChannels());
 }
 
 void AudioProcessor::releaseResources()
 {
     synthesiser.allNotesOff (0, false);
+    effects.reset();
 }
 
 bool AudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -159,6 +184,7 @@ void AudioProcessor::processBlock (juce::AudioBuffer<float>& audio, juce::MidiBu
     juce::ScopedNoDenormals noDenormals;
     audio.clear();
     synthesiser.renderNextBlock (audio, midi, 0, audio.getNumSamples());
+    effects.process (audio);
 
     const auto targetGain = masterGainDb != nullptr
         ? juce::Decibels::decibelsToGain (masterGainDb->load (std::memory_order_relaxed))

@@ -140,6 +140,70 @@ bool modulationChangesAudio()
     std::cout << "LFO modulation changed audio (max difference " << difference << ")\n";
     return true;
 }
+
+bool effectsChangeAndProcessAudio()
+{
+    BassRaider::AudioProcessor baseline;
+    BassRaider::AudioProcessor effected;
+    setParameter (effected, BassRaider::ParameterIDs::effect ("distortion", "enabled"), 1.0f);
+    setParameter (effected, BassRaider::ParameterIDs::effect ("distortion", "type"), 2.0f);
+    setParameter (effected, BassRaider::ParameterIDs::effect ("distortion", "drive"), 30.0f);
+    setParameter (effected, BassRaider::ParameterIDs::effect ("distortion", "mix"), 1.0f);
+    baseline.prepareToPlay (48000.0, 512);
+    effected.prepareToPlay (48000.0, 512);
+
+    juce::AudioBuffer<float> dryAudio (2, 512);
+    juce::AudioBuffer<float> wetAudio (2, 512);
+    dryAudio.clear();
+    wetAudio.clear();
+    juce::MidiBuffer dryMidi;
+    juce::MidiBuffer wetMidi;
+    dryMidi.addEvent (juce::MidiMessage::noteOn (1, 40, 0.9f), 0);
+    wetMidi.addEvent (juce::MidiMessage::noteOn (1, 40, 0.9f), 0);
+    baseline.processBlock (dryAudio, dryMidi);
+    effected.processBlock (wetAudio, wetMidi);
+
+    auto difference = 0.0f;
+    for (int channel = 0; channel < 2; ++channel)
+        for (int sample = 0; sample < 512; ++sample)
+            difference = juce::jmax (difference, std::abs (dryAudio.getSample (channel, sample)
+                                                            - wetAudio.getSample (channel, sample)));
+    if (difference < 1.0e-5f)
+    {
+        std::cerr << "Distortion did not change rendered audio\n";
+        return false;
+    }
+
+    if (! setParameter (effected, BassRaider::ParameterIDs::effect ("chorus", "enabled"), 1.0f)
+        || ! setParameter (effected, BassRaider::ParameterIDs::effect ("delay", "enabled"), 1.0f)
+        || ! setParameter (effected, BassRaider::ParameterIDs::effect ("reverb", "enabled"), 1.0f))
+        return false;
+
+    juce::AudioBuffer<float> chainAudio (2, 512);
+    chainAudio.clear();
+    juce::MidiBuffer noMidi;
+    effected.processBlock (chainAudio, noMidi);
+    auto peak = 0.0f;
+    for (int channel = 0; channel < 2; ++channel)
+        for (int sample = 0; sample < 512; ++sample)
+        {
+            const auto value = chainAudio.getSample (channel, sample);
+            if (! std::isfinite (value))
+            {
+                std::cerr << "Effect chain produced a non-finite sample\n";
+                return false;
+            }
+            peak = juce::jmax (peak, std::abs (value));
+        }
+    if (peak < 1.0e-6f)
+    {
+        std::cerr << "Enabled effect chain produced no audio\n";
+        return false;
+    }
+
+    std::cout << "Distortion changed audio and chorus/delay/reverb processed cleanly\n";
+    return true;
+}
 }
 
 int main()
@@ -149,6 +213,9 @@ int main()
             return 1;
 
     if (! modulationChangesAudio())
+        return 1;
+
+    if (! effectsChangeAndProcessAudio())
         return 1;
 
     std::cout << "Audio smoke tests passed\n";
