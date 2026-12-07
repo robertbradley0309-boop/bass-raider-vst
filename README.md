@@ -4,7 +4,7 @@ BASS RAIDER is a JUCE-based VST3 instrument for Windows, designed for original U
 
 ## Project status
 
-The project is in Stage 1. JUCE 9.0.7 and the project source are on `E:\BASS_RAIDER`. No VST3 binary is available yet; the source has not been compiled. Visual Studio's C++ workload preflight reported 5.93 GB required on C: with recommended components, or 1.2 GB for the required-only workload. C: currently has about 1.09 GB free. The E: location holds the source, JUCE tree, downloads, and build directory, but it does not remove Windows' C: requirement for Visual Studio components.
+The project is in Stage 1. JUCE 9.0.7 and the project source are on `E:\BASS_RAIDER`. A Release x64 Windows VST3 has been compiled on GitHub Actions and downloaded to the local build directory. Plugin validation is pending. The local PC still lacks the MSVC toolchain; Visual Studio's C++ workload preflight reported 5.93 GB required on C: with recommended components, or 1.2 GB for the required-only workload.
 
 ## Build prerequisites
 
@@ -23,9 +23,9 @@ cmake --build build --config Release --target BASS_RAIDER_VST3
 
 The VST3 bundle is created below `build/BASS_RAIDER_artefacts/Release/VST3/`.
 
-## Remote Windows build
+## Remote Windows build and validation
 
-The `.github/workflows/windows-vst3.yml` workflow builds the VST3 on a GitHub-hosted Windows runner and uploads it as a workflow artifact. To use it, push this source tree to a GitHub repository, then open **Actions → Windows VST3 build → Run workflow**. This provides an MSVC build environment without installing Visual Studio on the local C: drive. The workflow has not been run yet.
+The `.github/workflows/windows-vst3.yml` workflow builds the VST3 on a GitHub-hosted Windows runner, validates it with pluginval, and uploads the bundle and logs as workflow artifacts. The first build succeeded; pluginval was added for the next run. [View the first build](https://github.com/robertbradley0309-boop/bass-raider-vst/actions/runs/47933775797).
 
 ## JUCE licence
 

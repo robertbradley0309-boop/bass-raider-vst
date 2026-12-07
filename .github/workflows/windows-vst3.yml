@@ -24,9 +24,30 @@ jobs:
       - name: Build VST3
         run: cmake --build build --config Release --target BASS_RAIDER_VST3 --parallel 2
 
+      - name: Validate VST3 with pluginval
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "pluginval.zip"
+          $validatorDirectory = Join-Path $env:RUNNER_TEMP "pluginval"
+          $plugin = Join-Path $env:GITHUB_WORKSPACE "build/BASS_RAIDER_artefacts/Release/VST3/Bass Raider.vst3"
+          $logs = Join-Path $env:RUNNER_TEMP "pluginval-logs"
+          Invoke-WebRequest -Uri "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip" -OutFile $archive
+          Expand-Archive -LiteralPath $archive -DestinationPath $validatorDirectory
+          & (Join-Path $validatorDirectory "pluginval.exe") --validate $plugin --strictness-level 5 --skip-gui-tests --verbose --output-dir $logs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Upload VST3 artifact
         uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: BASS-RAIDER-Windows-VST3
           path: build/BASS_RAIDER_artefacts/Release/VST3
           if-no-files-found: error
+
+      - name: Upload pluginval logs
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: BASS-RAIDER-pluginval-logs
+          path: ${{ runner.temp }}/pluginval-logs
+          if-no-files-found: ignore

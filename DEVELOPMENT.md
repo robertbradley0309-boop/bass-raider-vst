@@ -15,10 +15,13 @@
 - [x] Add smoothed 12 dB state-variable low-pass, band-pass, and high-pass filtering.
 - [x] Add a per-voice amp ADSR, output-gain smoothing, plugin state save/restore, and a custom white/orange editor.
 - [x] Put downloaded installers and the JUCE archive under `E:\DevTools\Installers` to preserve them while freeing C: space.
+- [x] Commit the project and push it to the user-provided GitHub repository for Windows-hosted builds.
+- [x] Configure and compile the initial Release VST3 on a GitHub-hosted Windows 2022 runner (run 1).
+- [x] Download the built x64 Windows VST3 bundle to `E:\BASS_RAIDER\build\github-artifact-47933775797\`.
 
 ## Not implemented yet
 
-- [ ] Stage 1: compile and validate the initial plugin.
+- [ ] Stage 1: run pluginval validation on the initial plugin; the validation step is now in CI and awaits its first run.
 - [ ] Stage 2: mono/legato modes, configurable voice limit, glide, filter envelope, filter 2, and extended MIDI expression routing.
 - [ ] Stage 3: four LFOs, working modulation matrix, wavetable import/playback, and filter routing.
 - [ ] Stage 4: effects rack and processing checks.
@@ -32,8 +35,8 @@
 - The full recommended Visual Studio Community C++ workload preflight requires 5.93 GB free on C:.
 - The required-only C++ workload preflight requires 1.2 GB free on C:.
 - C: currently has about 1.09 GB free; E: has about 491.43 GB free.
-- The CMake Visual Studio generator confirms there is no installed Visual Studio instance, so no compiler is available yet.
+- The local CMake Visual Studio generator confirms there is no installed Visual Studio instance. The GitHub Actions Windows runner successfully compiled the plugin, so development and validation can continue remotely.
 - No Windows SDK, MSVC compiler, or WSL Linux distribution is currently detected. JUCE 9 does not support MinGW, so a Windows VST3 still requires an MSVC-compatible Windows toolchain.
-- Added a GitHub Actions Windows 2022 workflow that configures with Visual Studio 2022, builds the VST3, and uploads the bundle. It can be run once the source is pushed to a GitHub repository; the source has not been uploaded and the workflow has not been executed.
+- The GitHub Actions workflow now configures with Visual Studio 2022, builds the VST3, validates it with pluginval at strictness level 5, and uploads the binary and test logs. The first run compiled successfully; pluginval was added after that run and has not run yet.
 - CMake 4.4.5 and Git 2.56.1 are installed under `E:\DevTools`.
-- Stage 1 remains uncompiled; the recent triangle and filter-bypass DSP changes are source-reviewed only. The build cannot reach compilation until a supported toolchain is available.
+- Stage 1 compiles successfully in Release on Windows 2022. The recent triangle and filter-bypass DSP changes are included in that build, but runtime and pluginval verification remain pending.
