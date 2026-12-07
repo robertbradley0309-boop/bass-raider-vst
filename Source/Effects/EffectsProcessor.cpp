@@ -25,6 +25,23 @@ EffectsProcessor::EffectsProcessor (juce::AudioProcessorValueTreeState& state)
     reverbDamping = state.getRawParameterValue (ParameterIDs::effect ("reverb", "damping"));
     reverbWet = state.getRawParameterValue (ParameterIDs::effect ("reverb", "wet"));
     reverbWidth = state.getRawParameterValue (ParameterIDs::effect ("reverb", "width"));
+    phaserEnabled = state.getRawParameterValue (ParameterIDs::effect ("phaser", "enabled"));
+    phaserRate = state.getRawParameterValue (ParameterIDs::effect ("phaser", "rate"));
+    phaserDepth = state.getRawParameterValue (ParameterIDs::effect ("phaser", "depth"));
+    phaserFeedback = state.getRawParameterValue (ParameterIDs::effect ("phaser", "feedback"));
+    phaserMix = state.getRawParameterValue (ParameterIDs::effect ("phaser", "mix"));
+    flangerEnabled = state.getRawParameterValue (ParameterIDs::effect ("flanger", "enabled"));
+    flangerRate = state.getRawParameterValue (ParameterIDs::effect ("flanger", "rate"));
+    flangerDepth = state.getRawParameterValue (ParameterIDs::effect ("flanger", "depth"));
+    flangerFeedback = state.getRawParameterValue (ParameterIDs::effect ("flanger", "feedback"));
+    flangerMix = state.getRawParameterValue (ParameterIDs::effect ("flanger", "mix"));
+    compressorEnabled = state.getRawParameterValue (ParameterIDs::effect ("compressor", "enabled"));
+    compressorThreshold = state.getRawParameterValue (ParameterIDs::effect ("compressor", "threshold"));
+    compressorRatio = state.getRawParameterValue (ParameterIDs::effect ("compressor", "ratio"));
+    compressorAttack = state.getRawParameterValue (ParameterIDs::effect ("compressor", "attack"));
+    compressorRelease = state.getRawParameterValue (ParameterIDs::effect ("compressor", "release"));
+    compressorMakeup = state.getRawParameterValue (ParameterIDs::effect ("compressor", "makeup"));
+    compressorMix = state.getRawParameterValue (ParameterIDs::effect ("compressor", "mix"));
 }
 
 float EffectsProcessor::read (const RawParameter* parameter, float fallback) noexcept
@@ -42,10 +59,16 @@ void EffectsProcessor::prepare (double newSampleRate, int maximumBlockSize, int 
     spec.maximumBlockSize = static_cast<juce::uint32> (juce::jmax (1, maximumBlockSize));
     spec.numChannels = static_cast<juce::uint32> (numChannels);
     chorus.prepare (spec);
+    phaser.prepare (spec);
+    flanger.prepare (spec);
+    compressor.prepare (spec);
     delayLine.prepare (spec);
     delayLine.setMaximumDelayInSamples (static_cast<int> (sampleRate * 2.0));
     reverb.setSampleRate (sampleRate);
     reverb.reset();
+    phaser.reset();
+    flanger.reset();
+    compressor.reset();
 
     distortionMixSmoother.reset (sampleRate, 0.01);
     distortionMixSmoother.setCurrentAndTargetValue (read (distortionMix, 0.5f));
@@ -58,6 +81,9 @@ void EffectsProcessor::prepare (double newSampleRate, int maximumBlockSize, int 
 void EffectsProcessor::reset()
 {
     chorus.reset();
+    phaser.reset();
+    flanger.reset();
+    compressor.reset();
     delayLine.reset();
     reverb.reset();
 }
@@ -114,6 +140,28 @@ void EffectsProcessor::process (juce::AudioBuffer<float>& buffer) noexcept
         chorus.process (juce::dsp::ProcessContextReplacing<float> (block));
     }
 
+    if (read (phaserEnabled, 0.0f) >= 0.5f)
+    {
+        phaser.setRate (juce::jlimit (0.05f, 8.0f, read (phaserRate, 0.3f)));
+        phaser.setDepth (juce::jlimit (0.0f, 1.0f, read (phaserDepth, 0.5f)));
+        phaser.setCentreFrequency (juce::jlimit (80.0f, 8000.0f, 900.0f));
+        phaser.setFeedback (juce::jlimit (-0.9f, 0.9f, read (phaserFeedback, 0.2f)));
+        phaser.setMix (juce::jlimit (0.0f, 1.0f, read (phaserMix, 0.3f)));
+        auto block = juce::dsp::AudioBlock<float> (buffer).getSubBlock (0, static_cast<size_t> (samples));
+        phaser.process (juce::dsp::ProcessContextReplacing<float> (block));
+    }
+
+    if (read (flangerEnabled, 0.0f) >= 0.5f)
+    {
+        flanger.setRate (juce::jlimit (0.05f, 8.0f, read (flangerRate, 0.2f)));
+        flanger.setDepth (juce::jlimit (0.0f, 1.0f, read (flangerDepth, 0.7f)));
+        flanger.setCentreDelay (3.0f);
+        flanger.setFeedback (juce::jlimit (-0.9f, 0.9f, read (flangerFeedback, 0.4f)));
+        flanger.setMix (juce::jlimit (0.0f, 1.0f, read (flangerMix, 0.3f)));
+        auto block = juce::dsp::AudioBlock<float> (buffer).getSubBlock (0, static_cast<size_t> (samples));
+        flanger.process (juce::dsp::ProcessContextReplacing<float> (block));
+    }
+
     if (read (delayEnabled, 0.0f) >= 0.5f)
     {
         delayMixSmoother.setTargetValue (juce::jlimit (0.0f, 1.0f, read (delayMix, 0.25f)));
@@ -155,6 +203,23 @@ void EffectsProcessor::process (juce::AudioBuffer<float>& buffer) noexcept
             reverb.processStereo (buffer.getWritePointer (0), buffer.getWritePointer (1), samples);
         else
             reverb.processMono (buffer.getWritePointer (0), samples);
+    }
+
+    if (read (compressorEnabled, 0.0f) >= 0.5f)
+    {
+        compressor.setThreshold (juce::jlimit (-60.0f, 0.0f, read (compressorThreshold, -18.0f)));
+        compressor.setRatio (juce::jlimit (1.0f, 20.0f, read (compressorRatio, 4.0f)));
+        compressor.setAttack (juce::jlimit (0.1f, 100.0f, read (compressorAttack, 10.0f)));
+        compressor.setRelease (juce::jlimit (5.0f, 1000.0f, read (compressorRelease, 120.0f)));
+        const auto gain = juce::Decibels::decibelsToGain (juce::jlimit (0.0f, 24.0f, read (compressorMakeup, 0.0f)));
+        const auto mix = juce::jlimit (0.0f, 1.0f, read (compressorMix, 1.0f));
+        for (int sample = 0; sample < samples; ++sample)
+            for (int channel = 0; channel < channels; ++channel)
+            {
+                const auto dry = buffer.getSample (channel, sample);
+                const auto wet = compressor.processSample (channel, dry) * gain;
+                buffer.setSample (channel, sample, dry + (wet - dry) * mix);
+            }
     }
 }
 }

@@ -34,8 +34,28 @@ private:
     RawParameter* reverbDamping = nullptr;
     RawParameter* reverbWet = nullptr;
     RawParameter* reverbWidth = nullptr;
+    RawParameter* phaserEnabled = nullptr;
+    RawParameter* phaserRate = nullptr;
+    RawParameter* phaserDepth = nullptr;
+    RawParameter* phaserFeedback = nullptr;
+    RawParameter* phaserMix = nullptr;
+    RawParameter* flangerEnabled = nullptr;
+    RawParameter* flangerRate = nullptr;
+    RawParameter* flangerDepth = nullptr;
+    RawParameter* flangerFeedback = nullptr;
+    RawParameter* flangerMix = nullptr;
+    RawParameter* compressorEnabled = nullptr;
+    RawParameter* compressorThreshold = nullptr;
+    RawParameter* compressorRatio = nullptr;
+    RawParameter* compressorAttack = nullptr;
+    RawParameter* compressorRelease = nullptr;
+    RawParameter* compressorMakeup = nullptr;
+    RawParameter* compressorMix = nullptr;
 
     juce::dsp::Chorus<float> chorus;
+    juce::dsp::Phaser<float> phaser;
+    juce::dsp::Chorus<float> flanger;
+    juce::dsp::Compressor<float> compressor;
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> delayLine { 2 };
     juce::Reverb reverb;
     juce::SmoothedValue<float> distortionMixSmoother;

@@ -154,6 +154,23 @@ juce::AudioProcessorValueTreeState::ParameterLayout AudioProcessor::createParame
     layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("reverb", "damping"), "Reverb Damping", juce::NormalisableRange<float> { 0.0f, 1.0f, 0.001f }, 0.5f));
     layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("reverb", "wet"), "Reverb Wet", juce::NormalisableRange<float> { 0.0f, 1.0f, 0.001f }, 0.2f));
     layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("reverb", "width"), "Reverb Width", juce::NormalisableRange<float> { 0.0f, 1.0f, 0.001f }, 1.0f));
+    layout.add (std::make_unique<juce::AudioParameterBool> (effectId ("phaser", "enabled"), "Phaser On", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("phaser", "rate"), "Phaser Rate", juce::NormalisableRange<float> { 0.05f, 8.0f, 0.001f, 0.4f }, 0.3f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("phaser", "depth"), "Phaser Depth", juce::NormalisableRange<float> { 0.0f, 1.0f, 0.001f }, 0.5f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("phaser", "feedback"), "Phaser Feedback", juce::NormalisableRange<float> { -0.9f, 0.9f, 0.001f }, 0.2f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("phaser", "mix"), "Phaser Mix", juce::NormalisableRange<float> { 0.0f, 1.0f, 0.001f }, 0.3f));
+    layout.add (std::make_unique<juce::AudioParameterBool> (effectId ("flanger", "enabled"), "Flanger On", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("flanger", "rate"), "Flanger Rate", juce::NormalisableRange<float> { 0.05f, 8.0f, 0.001f, 0.4f }, 0.2f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("flanger", "depth"), "Flanger Depth", juce::NormalisableRange<float> { 0.0f, 1.0f, 0.001f }, 0.7f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("flanger", "feedback"), "Flanger Feedback", juce::NormalisableRange<float> { -0.9f, 0.9f, 0.001f }, 0.4f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("flanger", "mix"), "Flanger Mix", juce::NormalisableRange<float> { 0.0f, 1.0f, 0.001f }, 0.3f));
+    layout.add (std::make_unique<juce::AudioParameterBool> (effectId ("compressor", "enabled"), "Compressor On", false));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("compressor", "threshold"), "Compressor Threshold", juce::NormalisableRange<float> { -60.0f, 0.0f, 0.01f }, -18.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("compressor", "ratio"), "Compressor Ratio", juce::NormalisableRange<float> { 1.0f, 20.0f, 0.01f }, 4.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("compressor", "attack"), "Compressor Attack", juce::NormalisableRange<float> { 0.1f, 100.0f, 0.01f, 0.4f }, 10.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("compressor", "release"), "Compressor Release", juce::NormalisableRange<float> { 5.0f, 1000.0f, 0.01f, 0.4f }, 120.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("compressor", "makeup"), "Compressor Makeup", juce::NormalisableRange<float> { 0.0f, 24.0f, 0.01f }, 0.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> (effectId ("compressor", "mix"), "Compressor Mix", juce::NormalisableRange<float> { 0.0f, 1.0f, 0.001f }, 1.0f));
 
     return layout;
 }
