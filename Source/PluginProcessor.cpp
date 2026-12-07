@@ -105,6 +105,32 @@ juce::AudioProcessorValueTreeState::ParameterLayout AudioProcessor::createParame
     layout.add (std::make_unique<juce::AudioParameterFloat> (parameterID (ParameterIDs::ampSustain), "Amp Sustain", juce::NormalisableRange<float> { 0.0f, 1.0f, 0.001f }, 0.8f));
     layout.add (std::make_unique<juce::AudioParameterFloat> (parameterID (ParameterIDs::ampRelease), "Amp Release", juce::NormalisableRange<float> { 0.005f, 15.0f, 0.001f, 0.35f }, 0.25f));
 
+    const juce::StringArray lfoWaveforms { "Sine", "Triangle", "Saw Up", "Saw Down", "Square", "Sample & Hold" };
+    for (int i = 0; i < 4; ++i)
+    {
+        const auto id = [i] (const juce::String& suffix) { return ParameterIDs::lfo (i, suffix); };
+        const auto number = juce::String (i + 1);
+        layout.add (std::make_unique<juce::AudioParameterChoice> (parameterID (id ("waveform")), "LFO " + number + " Waveform", lfoWaveforms, 0));
+        layout.add (std::make_unique<juce::AudioParameterFloat> (parameterID (id ("rate")), "LFO " + number + " Rate", juce::NormalisableRange<float> { 0.05f, 20.0f, 0.001f, 0.35f }, 1.0f));
+        layout.add (std::make_unique<juce::AudioParameterFloat> (parameterID (id ("phase")), "LFO " + number + " Phase", juce::NormalisableRange<float> { 0.0f, 1.0f, 0.001f }, 0.0f));
+        layout.add (std::make_unique<juce::AudioParameterFloat> (parameterID (id ("amount")), "LFO " + number + " Amount", juce::NormalisableRange<float> { 0.0f, 1.0f, 0.001f }, 1.0f));
+        layout.add (std::make_unique<juce::AudioParameterBool> (parameterID (id ("retrigger")), "LFO " + number + " Retrigger", true));
+        layout.add (std::make_unique<juce::AudioParameterBool> (parameterID (id ("unipolar")), "LFO " + number + " Unipolar", false));
+    }
+
+    const juce::StringArray modulationSources { "LFO 1", "LFO 2", "LFO 3", "LFO 4", "Amp Envelope", "Filter Envelope", "Velocity", "Mod Wheel", "Aftertouch", "Note Number", "Random" };
+    const juce::StringArray modulationDestinations { "None", "Osc 1 Pitch", "Osc 2 Pitch", "Osc 3 Pitch", "Osc 4 Pitch", "Osc 1 Level", "Osc 2 Level", "Osc 3 Level", "Osc 4 Level", "Osc 1 Pulse Width", "Osc 2 Pulse Width", "Osc 3 Pulse Width", "Osc 4 Pulse Width", "Filter 1 Cutoff", "Filter 2 Cutoff", "Filter 1 Resonance", "Filter 2 Resonance", "Stereo Pan" };
+    for (int i = 0; i < 16; ++i)
+    {
+        const auto id = [i] (const juce::String& suffix) { return ParameterIDs::modulation (i, suffix); };
+        const auto number = juce::String (i + 1);
+        layout.add (std::make_unique<juce::AudioParameterBool> (parameterID (id ("enabled")), "Mod " + number + " On", false));
+        layout.add (std::make_unique<juce::AudioParameterChoice> (parameterID (id ("source")), "Mod " + number + " Source", modulationSources, 0));
+        layout.add (std::make_unique<juce::AudioParameterChoice> (parameterID (id ("destination")), "Mod " + number + " Destination", modulationDestinations, 0));
+        layout.add (std::make_unique<juce::AudioParameterFloat> (parameterID (id ("amount")), "Mod " + number + " Amount", juce::NormalisableRange<float> { -1.0f, 1.0f, 0.001f }, 0.0f));
+        layout.add (std::make_unique<juce::AudioParameterBool> (parameterID (id ("invert")), "Mod " + number + " Invert", false));
+    }
+
     return layout;
 }
 

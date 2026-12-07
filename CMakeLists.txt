@@ -32,6 +32,7 @@ target_sources(BASS_RAIDER PRIVATE
     Source/PluginEditor.cpp
     Source/Synth/Voice.cpp
     Source/Synth/VoiceManager.cpp
+    Source/Synth/LFO.cpp
 )
 
 target_include_directories(BASS_RAIDER PRIVATE Source)
@@ -60,6 +61,7 @@ if(BUILD_TESTING)
         Source/PluginEditor.cpp
         Source/Synth/Voice.cpp
         Source/Synth/VoiceManager.cpp
+        Source/Synth/LFO.cpp
     )
 
     target_include_directories(BASS_RAIDER_AudioSmokeTest PRIVATE Source)

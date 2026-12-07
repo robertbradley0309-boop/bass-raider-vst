@@ -44,6 +44,27 @@ SynthVoice::SynthVoice (juce::AudioProcessorValueTreeState& state)
         osc.spread    = state.getRawParameterValue (ParameterIDs::oscillator (i, "spread"));
     }
 
+    for (int i = 0; i < static_cast<int> (lfoParameters.size()); ++i)
+    {
+        auto& lfo = lfoParameters[static_cast<size_t> (i)];
+        lfo.waveform = state.getRawParameterValue (ParameterIDs::lfo (i, "waveform"));
+        lfo.rate = state.getRawParameterValue (ParameterIDs::lfo (i, "rate"));
+        lfo.phase = state.getRawParameterValue (ParameterIDs::lfo (i, "phase"));
+        lfo.amount = state.getRawParameterValue (ParameterIDs::lfo (i, "amount"));
+        lfo.retrigger = state.getRawParameterValue (ParameterIDs::lfo (i, "retrigger"));
+        lfo.unipolar = state.getRawParameterValue (ParameterIDs::lfo (i, "unipolar"));
+    }
+
+    for (int i = 0; i < static_cast<int> (modulationRoutes.size()); ++i)
+    {
+        auto& route = modulationRoutes[static_cast<size_t> (i)];
+        route.enabled = state.getRawParameterValue (ParameterIDs::modulation (i, "enabled"));
+        route.source = state.getRawParameterValue (ParameterIDs::modulation (i, "source"));
+        route.destination = state.getRawParameterValue (ParameterIDs::modulation (i, "destination"));
+        route.amount = state.getRawParameterValue (ParameterIDs::modulation (i, "amount"));
+        route.invert = state.getRawParameterValue (ParameterIDs::modulation (i, "invert"));
+    }
+
     masterTune = state.getRawParameterValue (ParameterIDs::masterTune);
     voiceMode = state.getRawParameterValue (ParameterIDs::voiceMode);
     portamento = state.getRawParameterValue (ParameterIDs::portamento);
@@ -85,6 +106,8 @@ void SynthVoice::setCurrentPlaybackSampleRate (double newRate)
     sampleRate = juce::jmax (1.0, newRate);
     ampEnvelope.setSampleRate (sampleRate);
     filterEnvelope.setSampleRate (sampleRate);
+    for (auto& lfo : lfos)
+        lfo.setSampleRate (sampleRate);
 
     juce::dsp::ProcessSpec spec;
     spec.sampleRate = sampleRate;
@@ -134,6 +157,10 @@ void SynthVoice::startNote (int midiNoteNumber, float velocity, juce::Synthesise
             triangleStates[i][static_cast<size_t> (voice)] = static_cast<float> (1.0 - 4.0 * std::abs (phase - 0.5));
         }
     }
+
+    for (size_t i = 0; i < lfos.size(); ++i)
+        if (read (lfoParameters[i].retrigger, 1.0f) >= 0.5f)
+            lfos[i].reset (read (lfoParameters[i].phase, 0.0f), random.nextFloat() * 2.0f - 1.0f);
 
     juce::ADSR::Parameters envelope;
     envelope.attack = juce::jlimit (0.001f, 10.0f, read (attack, 0.005f));
@@ -318,6 +345,46 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
         if (vibratoPhase >= 1.0)
             vibratoPhase -= 1.0;
 
+        std::array<float, 4> lfoValues {};
+        for (size_t i = 0; i < lfos.size(); ++i)
+        {
+            auto value = lfos[i].nextSample (read (lfoParameters[i].rate, 1.0f),
+                                             juce::roundToInt (read (lfoParameters[i].waveform, 0.0f)));
+            if (read (lfoParameters[i].unipolar, 0.0f) >= 0.5f)
+                value = value * 0.5f + 0.5f;
+            lfoValues[i] = value * read (lfoParameters[i].amount, 1.0f);
+        }
+
+        const auto ampEnvelopeLevel = ampEnvelope.getNextSample();
+        const auto filterEnvelopeLevel = filterEnvelope.getNextSample();
+        std::array<float, 11> modulationSources {};
+        for (size_t i = 0; i < lfoValues.size(); ++i)
+            modulationSources[i] = lfoValues[i];
+        modulationSources[4] = ampEnvelopeLevel;
+        modulationSources[5] = filterEnvelopeLevel;
+        modulationSources[6] = velocityLevel;
+        modulationSources[7] = modWheel;
+        modulationSources[8] = aftertouch;
+        modulationSources[9] = static_cast<float> (currentMidiNote / 127.0);
+        modulationSources[10] = random.nextFloat();
+
+        std::array<float, 18> modulationAmounts {};
+        for (const auto& route : modulationRoutes)
+        {
+            if (read (route.enabled, 0.0f) < 0.5f)
+                continue;
+            const auto sourceIndex = juce::jlimit (0, 10, juce::roundToInt (read (route.source, 0.0f)));
+            const auto destinationIndex = juce::jlimit (0, 17, juce::roundToInt (read (route.destination, 0.0f)));
+            auto source = modulationSources[static_cast<size_t> (sourceIndex)];
+            if (sourceIndex >= 4 && sourceIndex <= 10)
+                source = source * 2.0f - 1.0f;
+            if (read (route.invert, 0.0f) >= 0.5f)
+                source = -source;
+            modulationAmounts[static_cast<size_t> (destinationIndex)] += source * read (route.amount, 0.0f);
+        }
+        for (auto& amount : modulationAmounts)
+            amount = juce::jlimit (-1.0f, 1.0f, amount);
+
         float leftSum = 0.0f;
         float rightSum = 0.0f;
         float totalLevel = 0.0f;
@@ -328,7 +395,9 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
             if (read (osc.enabled, oscIndex == 0 ? 1.0f : 0.0f) < 0.5f)
                 continue;
 
-            const auto level = juce::jlimit (0.0f, 1.0f, read (osc.level, oscIndex == 0 ? 0.8f : 0.0f));
+            const auto baseLevel = juce::jlimit (0.0f, 1.0f, read (osc.level, oscIndex == 0 ? 0.8f : 0.0f));
+            const auto level = juce::jlimit (0.0f, 2.0f,
+                baseLevel * (1.0f + modulationAmounts[5 + oscIndex]));
             if (level <= 0.0001f)
                 continue;
 
@@ -340,11 +409,13 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
             const auto requestedUnison = juce::jlimit (1, maxUnisonVoices, juce::roundToInt (read (osc.unison, 1.0f)));
             const auto globalUnison = juce::roundToInt (read (voiceMode, 0.0f)) == 3;
             const auto unisonCount = globalUnison || waveform == 6 ? juce::jmax (5, requestedUnison) : requestedUnison;
-            const auto baseNote = currentMidiNote + static_cast<double> (octave * 12.0f + semitone + pitchBendSemitones) + vibrato;
+            const auto baseNote = currentMidiNote + static_cast<double> (octave * 12.0f + semitone + pitchBendSemitones
+                + modulationAmounts[1 + oscIndex] * 24.0f) + vibrato;
             const auto baseFrequency = midiA4 * std::pow (2.0, (baseNote - 69.0 + (static_cast<double> (fine + masterCents) / 100.0)) / 12.0);
-            const auto basePan = juce::jlimit (-1.0f, 1.0f, read (osc.pan, 0.0f));
+            const auto basePan = juce::jlimit (-1.0f, 1.0f, read (osc.pan, 0.0f) + modulationAmounts[17]);
             const auto spread = juce::jlimit (0.0f, 1.0f, read (osc.spread, 0.5f));
-            const auto pulseWidth = juce::jlimit (0.05f, 0.95f, read (osc.pulseWidth, 0.5f));
+            const auto pulseWidth = juce::jlimit (0.05f, 0.95f,
+                read (osc.pulseWidth, 0.5f) + modulationAmounts[9 + oscIndex] * 0.45f);
             const auto unisonDenominator = static_cast<float> (unisonCount);
 
             for (int unisonVoice = 0; unisonVoice < unisonCount; ++unisonVoice)
@@ -376,7 +447,6 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
             rightSum /= totalLevel;
         }
 
-        const auto filterEnvelopeLevel = filterEnvelope.getNextSample();
         const auto filterTarget = read (filterEnabled, 1.0f) >= 0.5f ? 1.0f : 0.0f;
         if (filterMix.getTargetValue() != filterTarget)
             filterMix.setTargetValue (filterTarget);
@@ -436,14 +506,16 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
         const auto pressureOctaves = aftertouch * 2.0f;
         const auto nyquistSafeCutoff = static_cast<float> (sampleRate * 0.49);
         const auto cutoff1 = juce::jlimit (20.0f, nyquistSafeCutoff,
-                                           smoothedCutoff.getNextValue() * std::exp2 (envelopeOctaves + pressureOctaves));
+                                           smoothedCutoff.getNextValue() * std::exp2 (envelopeOctaves + pressureOctaves
+                                               + modulationAmounts[13] * 4.0f));
         const auto cutoff2 = juce::jlimit (20.0f, nyquistSafeCutoff,
-                                           smoothedCutoff2.getNextValue() * std::exp2 (envelopeOctaves + pressureOctaves));
+                                           smoothedCutoff2.getNextValue() * std::exp2 (envelopeOctaves + pressureOctaves
+                                               + modulationAmounts[14] * 4.0f));
         filter.setCutoffFrequency (cutoff1);
-        filter.setResonance (smoothedResonance.getNextValue());
+        filter.setResonance (juce::jlimit (0.1f, 1.4f, smoothedResonance.getNextValue() + modulationAmounts[15] * 0.65f));
         filter2.setCutoffFrequency (cutoff2);
         filter2Serial.setCutoffFrequency (cutoff2);
-        const auto resonance2 = smoothedResonance2.getNextValue();
+        const auto resonance2 = juce::jlimit (0.1f, 1.4f, smoothedResonance2.getNextValue() + modulationAmounts[16] * 0.65f);
         filter2.setResonance (resonance2);
         filter2Serial.setResonance (resonance2);
 
@@ -476,10 +548,9 @@ void SynthVoice::renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int st
             filteredRight += routeRight[route] * gain;
         }
 
-        const auto envelope = ampEnvelope.getNextSample();
-        left[sampleIndex] += filteredLeft * envelope * velocityLevel;
+        left[sampleIndex] += filteredLeft * ampEnvelopeLevel * velocityLevel;
         if (channels > 1)
-            right[sampleIndex] += filteredRight * envelope * velocityLevel;
+            right[sampleIndex] += filteredRight * ampEnvelopeLevel * velocityLevel;
 
         if (! ampEnvelope.isActive())
         {

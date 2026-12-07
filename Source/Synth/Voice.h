@@ -4,6 +4,8 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 
+#include "LFO.h"
+
 #include <array>
 #include <atomic>
 
@@ -51,6 +53,25 @@ private:
         RawParameter* spread = nullptr;
     };
 
+    struct LFOParameters
+    {
+        RawParameter* waveform = nullptr;
+        RawParameter* rate = nullptr;
+        RawParameter* phase = nullptr;
+        RawParameter* amount = nullptr;
+        RawParameter* retrigger = nullptr;
+        RawParameter* unipolar = nullptr;
+    };
+
+    struct ModulationParameters
+    {
+        RawParameter* enabled = nullptr;
+        RawParameter* source = nullptr;
+        RawParameter* destination = nullptr;
+        RawParameter* amount = nullptr;
+        RawParameter* invert = nullptr;
+    };
+
     static float read (const RawParameter* parameter, float fallback) noexcept;
     static double polyBlep (double phase, double increment) noexcept;
     float renderWaveform (int waveform, double phase, double increment, float pulseWidth,
@@ -58,6 +79,9 @@ private:
     static juce::dsp::StateVariableTPTFilter<float>::Type getFilterType (int choice) noexcept;
 
     std::array<OscillatorParameters, 4> oscillators;
+    std::array<LFOParameters, 4> lfoParameters;
+    std::array<LFO, 4> lfos;
+    std::array<ModulationParameters, 16> modulationRoutes;
     RawParameter* masterTune = nullptr;
     RawParameter* voiceMode = nullptr;
     RawParameter* portamento = nullptr;

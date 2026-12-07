@@ -34,4 +34,14 @@ inline constexpr const char* ampAttack = "amp.attack";
 inline constexpr const char* ampDecay = "amp.decay";
 inline constexpr const char* ampSustain = "amp.sustain";
 inline constexpr const char* ampRelease = "amp.release";
+
+inline juce::String lfo (int index, const juce::String& parameter)
+{
+    return "lfo" + juce::String (index + 1) + "." + parameter;
+}
+
+inline juce::String modulation (int index, const juce::String& parameter)
+{
+    return "mod" + juce::String (index + 1) + "." + parameter;
+}
 }

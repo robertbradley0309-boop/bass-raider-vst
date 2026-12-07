@@ -100,6 +100,46 @@ bool exerciseVoiceMode (int mode)
     restored.releaseResources();
     return true;
 }
+
+bool modulationChangesAudio()
+{
+    BassRaider::AudioProcessor baseline;
+    BassRaider::AudioProcessor modulated;
+    baseline.prepareToPlay (48000.0, 512);
+    modulated.prepareToPlay (48000.0, 512);
+
+    if (! setParameter (modulated, BassRaider::ParameterIDs::lfo (0, "rate"), 5.0f)
+        || ! setParameter (modulated, BassRaider::ParameterIDs::modulation (0, "enabled"), 1.0f)
+        || ! setParameter (modulated, BassRaider::ParameterIDs::modulation (0, "source"), 0.0f)
+        || ! setParameter (modulated, BassRaider::ParameterIDs::modulation (0, "destination"), 1.0f)
+        || ! setParameter (modulated, BassRaider::ParameterIDs::modulation (0, "amount"), 1.0f))
+        return false;
+
+    juce::AudioBuffer<float> baselineAudio (2, 512);
+    juce::AudioBuffer<float> modulatedAudio (2, 512);
+    baselineAudio.clear();
+    modulatedAudio.clear();
+    juce::MidiBuffer baselineMidi;
+    juce::MidiBuffer modulatedMidi;
+    baselineMidi.addEvent (juce::MidiMessage::noteOn (1, 48, 0.9f), 0);
+    modulatedMidi.addEvent (juce::MidiMessage::noteOn (1, 48, 0.9f), 0);
+    baseline.processBlock (baselineAudio, baselineMidi);
+    modulated.processBlock (modulatedAudio, modulatedMidi);
+
+    auto difference = 0.0f;
+    for (int channel = 0; channel < 2; ++channel)
+        for (int sample = 0; sample < 512; ++sample)
+            difference = juce::jmax (difference, std::abs (baselineAudio.getSample (channel, sample)
+                                                            - modulatedAudio.getSample (channel, sample)));
+
+    if (difference < 1.0e-5f)
+    {
+        std::cerr << "LFO modulation did not change oscillator pitch\n";
+        return false;
+    }
+    std::cout << "LFO modulation changed audio (max difference " << difference << ")\n";
+    return true;
+}
 }
 
 int main()
@@ -107,6 +147,9 @@ int main()
     for (int mode = 0; mode < 4; ++mode)
         if (! exerciseVoiceMode (mode))
             return 1;
+
+    if (! modulationChangesAudio())
+        return 1;
 
     std::cout << "Audio smoke tests passed\n";
     return 0;
